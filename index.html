@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小学数学 · 课堂互动教具合集</title>
+<style>
+:root {
+  --bg: #F2F4F6;
+  --surface: #FFFFFF;
+  --surface-2: #E4E8EC;
+  --ink: #14171C;
+  --ink-2: #4D5560;
+  --ink-3: #68717D;
+  --line: rgba(20, 23, 28, 0.12);
+  --accent: #2F5BEA;
+  --accent-ink: #FFFFFF;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink);
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding: clamp(24px, 5vh, 56px) clamp(16px, 4vw, 40px) 64px; }
+
+header { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+.kicker { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); margin: 0; }
+h1 { margin: 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
+.sub { margin: 0; font-size: 16px; color: var(--ink-2); max-width: 42em; }
+
+/* 专题筛选栏 */
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); margin-bottom: 30px; }
+.tab { min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font-size: 15px; font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.tab.on { background: var(--accent); color: var(--accent-ink); }
+.tab:hover:not(.on) { color: var(--ink); }
+
+/* 专题分组 */
+.section { margin-bottom: 36px; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1.5px solid var(--line); }
+.sec-title { margin: 0; font-size: 21px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.sec-count { font-size: 13px; font-weight: 700; color: var(--accent); background: var(--surface); padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.sec-desc { margin: 0; font-size: 14px; color: var(--ink-3); }
+
+/* 卡片网格 */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1.5px solid var(--line); border-radius: 18px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s; }
+.card:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 10px 26px color-mix(in srgb, var(--ink) 7%, transparent); }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.num-badge { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; font-weight: 800; color: var(--accent); background: var(--bg); padding: 3px 10px; border-radius: 999px; }
+.arrow-ico { width: 20px; height: 20px; color: var(--ink-3); transition: transform 0.18s, color 0.18s; }
+.card:hover .arrow-ico { transform: translateX(4px); color: var(--accent); }
+.card-title { margin: 0; font-size: 19px; font-weight: 800; line-height: 1.3; }
+.card-desc { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.55; flex: 1; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tag { font-size: 12px; font-weight: 600; color: var(--ink-3); background: var(--bg); padding: 2px 9px; border-radius: 999px; }
+
+footer { margin-top: 24px; text-align: center; font-size: 13px; color: var(--ink-3); }
+
+@media (max-width: 640px) {
+  .tabs { width: 100%; border-radius: 16px; }
+  .tab { flex: 1 1 auto; text-align: center; padding: 0 10px; font-size: 14px; }
+  .sec-head { flex-direction: column; gap: 4px; }
+  .grid { grid-template-columns: 1fr; gap: 12px; }
+  .card { padding: 16px 18px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">小学数学 · 课堂微互动教具</p>
+    <h1>互动课件合集站</h1>
+    <p class="sub">专为教室大屏与手机端设计的极简课堂演示教具，点开任意卡片即可直接使用。</p>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="专题筛选"></nav>
+  <main id="content"></main>
+
+  <footer>纯前端静态互动教具 · 电脑、触控一体机与手机均可直接打开</footer>
+</div>
+
+<script>
+/* ============================================================
+   合集目录配置：以后新增课件时，只需在这里加一行即可
+   ============================================================ */
+const SITE_DATA = [
+  {
+    id: 'zuibuli',
+    title: '最不利原理',
+    desc: '从盲盒热身到分类讨论难题，均内置右上角“?”教师使用说明与手机一屏适配',
+    items: [
+      { no: '01', title: '盲盒抽金蛋（热身）', desc: '10 颗蛋含 1 颗金蛋，切换“拼手气 / 最倒霉”直观区分运气与保证。', href: './zuibuli/01-jindan/index.html', tags: ['课堂热身', '手机适配', '含说明'] },
+      { no: '02', title: '锁与钥匙配对', desc: '对比“一一对应（不用试）”与“全部打开（需拧开）”两种经典题型。', href: './zuibuli/02-suoyaoshi/index.html', tags: ['双题对比', '手机适配', '含说明'] },
+      { no: '03', title: '口袋摸彩球', desc: '黑、白、红各 5 球三连问：2 个同色、每种都有、2 种各 3 个。', href: './zuibuli/03-caiqiu/index.html', tags: ['三连问', '手机适配', '含说明'] },
+      { no: '04', title: '52 张扑克牌抽牌', desc: '按最不利整组刷牌：三种不同花色、抽到黑桃、抽到三张 A。', href: './zuibuli/04-puke/index.html', tags: ['整组刷牌', '手机适配', '含说明'] },
+      { no: '05', title: '皮皮摸袜子', desc: '含数量不足干扰项（黑 1、红 3），四连问区分 1 双、2 双、同色与不同色。', href: './zuibuli/05-wazi/index.html', tags: ['干扰项', '手机适配', '含说明'] },
+      { no: '06', title: '箱子摸手套（分左右）', desc: '镜像左右手分区展示，直观演示“全是左手配不成双”的最倒霉情形。', href: './zuibuli/06-shoutao/index.html', tags: ['区分左右', '手机适配', '含说明'] },
+      { no: '07', title: '四色卡片换三种奖品', desc: '分拍拆出“换到奖品”与“浪费废卡”两拍，三种卡法 199 / 200 / 201 统一比较。', href: './zuibuli/07-jiangpin/index.html', tags: ['分类讨论', '手机适配', '含说明'] }
+    ]
+  },
+  {
+    id: 'dengcha',
+    title: '等差数列（队长喊口号）',
+    desc: '零抽象字母，面向小学四年级，每页均含演示与“出题练一练”双模式',
+    items: [
+      { no: '01', title: '求第几项（通项原理）', desc: '队长先站好，每喊一次口号来一人；集结后点选任意队员高亮总口号次数。', href: './dengcha/01-tongxiang/index.html', tags: ['演示+练一练', '零字母'] },
+      { no: '02', title: '算算一共多少人（求项数）', desc: '依次点击队长、末位与连接箭头，先算差值再算口号次数，最后点队长归队 +1。', href: './dengcha/02-xiangshu/index.html', tags: ['演示+练一练', '零字母'] },
+      { no: '03', title: '高斯求和（倒序分组）', desc: '从后往前依次点击倒序复制，上下圈组求值，点“两队总数”变“一队总数 ÷ 2”。', href: './dengcha/03-gaosi/index.html', tags: ['演示+练一练', '零字母'] },
+      { no: '04', title: '中项定理（奇数项求和）', desc: '对称两人弧线连出总和，点击总和均分为中间项，全员拉平乘人数。', href: './dengcha/04-zhongxiang/index.html', tags: ['演示+练一练', '零字母'] },
+      { no: '05', title: '首尾配对求和（偶数项）', desc: '双数人队列两两牵手画出同心弧线，每对和相等乘对数秒算总和。', href: './dengcha/05-peidui/index.html', tags: ['演示+练一练', '零字母'] }
+    ]
+  }
+];
+
+let activeTab = 'all';
+const tabsEl = document.getElementById('tabs');
+const contentEl = document.getElementById('content');
+
+function renderTabs() {
+  const total = SITE_DATA.reduce((s, g) => s + g.items.length, 0);
+  const list = [{ id: 'all', label: `全部 (${total})` }, ...SITE_DATA.map(g => ({ id: g.id, label: `${g.title.split('（')[0]} (${g.items.length})` }))];
+  tabsEl.innerHTML = list.map(t => `
+    <button class="tab ${activeTab === t.id ? 'on' : ''}" data-id="${t.id}">${t.label}</button>
+  `).join('');
+  tabsEl.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.id;
+      renderTabs();
+      renderContent();
+    });
+  });
+}
+
+function renderContent() {
+  const groups = activeTab === 'all' ? SITE_DATA : SITE_DATA.filter(g => g.id === activeTab);
+  contentEl.innerHTML = groups.map(g => `
+    <section class="section">
+      <div class="sec-head">
+        <h2 class="sec-title">${g.title}<span class="sec-count">${g.items.length} 个</span></h2>
+        <p class="sec-desc">${g.desc}</p>
+      </div>
+      <div class="grid">
+        ${g.items.map(it => `
+          <a class="card" href="${it.href}">
+            <div class="card-top">
+              <span class="num-badge">${it.no}</span>
+              <svg class="arrow-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </div>
+            <h3 class="card-title">${it.title}</h3>
+            <p class="card-desc">${it.desc}</p>
+            <div class="tags">${it.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+          </a>
+        `).join('')}
+      </div>
+    </section>
+  `).join('');
+}
+
+renderTabs();
+renderContent();
+</script>
+</body>
+</html>

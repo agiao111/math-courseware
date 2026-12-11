@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>最不利原理 · 箱子摸手套</title>
+<style>
+/* ========== 一、配色：蓝图里选定的那一组，整套课件每一页完全一样 ========== */
+:root {
+  --bg: #F6F1E7;                      /* 底色 */
+  --surface: #FFFDF8;                 /* 卡片、面板 */
+  --surface-2: #EBE4D6;               /* 凹槽、轨道、未选中的底 */
+  --ink: #1F1B16;                     /* 主文字 */
+  --ink-2: #5A544A;                   /* 次要文字 */
+  --ink-3: #736D62;                   /* 说明文字 */
+  --line: rgba(31, 27, 22, 0.14);     /* 描边、分隔线 */
+  --accent: #C4411A;                  /* 唯一的强调色 */
+  --accent-ink: #FFFFFF;              /* 强调色上面的文字 */
+  /* 三种手套实物色（仅用于手套图标本身） */
+  --glove-red: #C4411A;
+  --glove-white: #FFFDF8;
+  --glove-blue: #2E64B5;
+}
+/* ========== 二、骨架和部件：每一页完全一样，不要改 ========== */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: clamp(16px, calc(min(1vw, 1.78vh) * 1.12), 34px); }   /* 1rem 跟着屏幕等比缩放，1080p 下约 21px。尺寸都用 rem 写 */
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-size: 1rem; line-height: 1.7; overflow: hidden;
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+h1 { font-size: 3rem; line-height: 1.15; font-weight: 800; text-wrap: balance; }
+h2 { font-size: 2rem; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+h3 { font-size: 1.3rem; line-height: 1.3; font-weight: 700; }
+button { font: inherit; color: inherit; }
+svg { display: block; max-width: 100%; }
+/* 舞台：占满整屏。内容区 main 吃掉标题以下的全部空间 */
+.stage { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 1.2rem;
+  padding: clamp(20px, 4.5vh, 64px) clamp(20px, 5vw, 110px) clamp(16px, 3vh, 44px); }
+.stage > main { flex: 1; min-height: 0; }
+.kicker { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); }
+.lead { font-size: 1.25rem; color: var(--ink-2); max-width: 30em; }
+.small { font-size: max(0.8rem, 14px); color: var(--ink-3); }
+.num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.hl { color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 52px; padding: 0.5em 1.6em;
+  border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer;
+  transition: transform 0.12s, filter 0.15s, opacity 0.15s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: scale(0.97); }
+.btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.card { background: var(--surface); border-radius: 1rem; padding: 1.4rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.8em; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-2); font-size: max(0.8rem, 14px); font-weight: 600; white-space: nowrap; }
+/* 反馈区：固定放在页面里的一行，不用弹窗。对 = 强调色加对勾；错 = 文字说明加抖动，不用红色 */
+.note { min-height: 3.4em; color: var(--ink-2); }
+.note.good { color: var(--accent); }
+.note.bad { color: var(--ink); }
+.shake { animation: shake 0.32s linear; }
+.pop { animation: pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@keyframes pop { 50% { transform: scale(1.14); } }
+/* 入场：给元素加 class="in"，再用 style="--i:1" 排先后 */
+.in { animation: in 0.56s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 80ms + 100ms); }
+@keyframes in { from { opacity: 0; transform: translateY(1.2rem); } }
+/* 小屏：改成可以上下滚动的单列 */
+@media (max-width: 720px) {
+  body { overflow: auto; }
+  .stage { height: auto; min-height: 100dvh; }
+  h1 { font-size: 2.2rem; } h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+/* ========== 三、本页样式：只有这一段每页不同 ========== */
+.head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8rem; }
+.help-btn { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-3); display: grid; place-items: center; cursor: pointer; transition: border-color 0.15s, color 0.15s, transform 0.12s; }
+.help-btn:hover { border-color: var(--accent); color: var(--accent); }
+.help-btn:active { transform: scale(0.92); }
+.guide-mask { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--ink) 40%, transparent); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.guide-mask.open { opacity: 1; pointer-events: auto; }
+.guide-card { width: min(32rem, 100%); max-height: 86dvh; overflow-y: auto; background: var(--surface); border: 1.5px solid var(--line); border-radius: 1.1rem; padding: 1.3rem 1.5rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.guide-close { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+.guide-close:hover { border-color: var(--accent); color: var(--accent); }
+.guide-sec { display: flex; flex-direction: column; gap: 0.35rem; }
+.guide-sec h3 { font-size: 0.95rem; color: var(--accent); }
+.guide-list { padding-left: 1.2em; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.92rem; color: var(--ink-2); line-height: 1.55; }
+.guide-list strong { color: var(--ink); }
+
+.main-wrap { display: flex; flex-direction: column; gap: 1rem; height: 100%; }
+.canvas-wrap { flex: 1; min-height: 0; background: var(--surface); border-radius: 1.2rem; padding: 0.85rem 1.3rem; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--line); }
+.scene-svg { width: 100%; height: 100%; max-height: 100%; user-select: none; }
+.bottom-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; min-height: 52px; }
+.btn-group { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+
+.mode-switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); gap: 4px; flex-wrap: wrap; }
+.mode-btn { min-height: 44px; padding: 0 1.15em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.mode-btn.on { background: var(--accent); color: var(--accent-ink); }
+
+.box-tap { cursor: pointer; transform-box: fill-box; transform-origin: center center; transition: transform 0.14s ease; }
+.box-tap:hover { transform: scale(1.03); }
+.box-tap:active { transform: scale(0.95); }
+.glove-pop { animation: glovePop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes glovePop { from { opacity: 0; transform: translateX(-24px) scale(0.7); } to { opacity: 1; transform: none; } }
+.new-pop { animation: winPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes winPop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 720px) {
+  body { overflow: hidden; }
+  .stage { height: 100vh; height: 100dvh; gap: 0.65rem; padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); }
+  .kicker { font-size: 0.72rem; letter-spacing: 0.08em; }
+  h1 { font-size: 1.32rem; line-height: 1.28; }
+  .help-btn { width: 36px; height: 36px; }
+  .main-wrap { gap: 0.65rem; }
+  .canvas-wrap { padding: 0.4rem 0.5rem; border-radius: 0.9rem; }
+  .bottom-bar { justify-content: center; gap: 0.55rem; min-height: auto; }
+  .mode-switch { width: 100%; justify-content: center; }
+  .mode-btn { min-height: 38px; padding: 0 0.75em; font-size: 0.82rem; flex: 1 1 auto; }
+  .btn-group { width: 100%; justify-content: center; gap: 0.5rem; }
+  .btn { min-height: 40px; padding: 0.35em 1.15em; font-size: 0.88rem; }
+}
+@media (max-height: 520px) {
+  body { overflow: hidden; }
+  .stage { height: 100vh; height: 100dvh; gap: 0.45rem; padding: 8px 18px; }
+  .kicker { display: none; }
+  h1 { font-size: 1.2rem; }
+  .help-btn { width: 34px; height: 34px; }
+  .main-wrap { gap: 0.45rem; }
+  .canvas-wrap { padding: 0.35rem 0.6rem; }
+  .mode-btn { min-height: 34px; font-size: 0.8rem; }
+  .btn { min-height: 36px; font-size: 0.84rem; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="head-row">
+    <div>
+      <p class="kicker in">最不利原理 · 摸手套（红、白、蓝各 2 双，左右只不同）</p>
+      <h1 class="in" style="--i:1" id="titleText"><span class="hl">至少</span>取出几只，才能<span class="hl">保证</span>一定有一双同色的手套？</h1>
+    </div>
+    <button class="help-btn in" style="--i:1" id="helpBtn" aria-label="教师使用说明" title="使用说明">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <main class="main-wrap">
+    <section class="canvas-wrap in" style="--i:2">
+      <svg class="scene-svg" viewBox="0 0 1040 430" id="sceneSvg" aria-label="箱子摸手套区分左右只演示图"></svg>
+    </section>
+
+    <section class="bottom-bar in" style="--i:3">
+      <div class="mode-switch" role="group" aria-label="切换题目">
+        <button class="mode-btn on" data-q="q1">(1) 一双同色手套</button>
+        <button class="mode-btn" data-q="q2">(2) 一双红色手套</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn ghost" id="undoBtn" style="display:none;">撤回 1 只</button>
+        <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="guide-mask" id="guideMask" aria-hidden="true">
+  <div class="guide-card" role="dialog" aria-label="使用说明">
+    <div class="guide-head">
+      <h3>教师使用说明 · 箱子摸手套</h3>
+      <button class="guide-close" id="guideClose" aria-label="关闭">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="guide-sec">
+      <h3>教学目标</h3>
+      <p class="small">与“摸袜子（不分左右）”形成鲜明对照，理解<strong>“左右只不同”</strong>时最倒霉是全摸出同一只手（全是左手）。</p>
+    </div>
+    <div class="guide-sec">
+      <h3>操作与课堂节奏</h3>
+      <ol class="guide-list">
+        <li><strong>点击左侧大箱子</strong>：每次按最倒霉顺序摸出 1 只手套，自动分入右侧“左手区 / 右手区”。</li>
+        <li><strong>两题对比</strong>：第 (1) 题先填满全部 6 只左手再出 1 只右手；第 (2) 题指定红色，先摸光白、蓝 8 只，再摸 2 只红左手，最后 +1 只红右手成双。</li>
+      </ol>
+    </div>
+    <div class="guide-sec">
+      <h3>答案速查</h3>
+      <ul class="guide-list num">
+        <li><strong>(1) 一双同色手套</strong>：2 + 2 + 2 + 1 = 7 只</li>
+        <li><strong>(2) 一双红色手套</strong>：4 + 4 + 2 + 1 = 11 只</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+/* ========== 公共脚本：每一页完全一样，不要改 ========== */
+/* 翻页：页面在播放器里时，把翻页相关的按键交给播放器。页面里想主动翻页，调用 deck('next')。 */
+function deck(cmd, index) { if (parent !== window) parent.postMessage({ deck: cmd, index: index }, '*'); }
+addEventListener('keydown', function (e) {
+  if (parent === window || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (/^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|Escape|g|G|f|F|m|M)$/.test(e.key)) parent.postMessage({ deck: 'key', key: e.key }, '*');
+});
+/* 音效：sfx('tap') 点击，sfx('ok') 正确，sfx('no') 错误，sfx('win') 过关。播放器静音时自动不响。 */
+var deckMuted = false, deckAudio = null;
+try { deckMuted = localStorage.getItem('deck:muted') === '1'; } catch (e) {}
+addEventListener('message', function (e) { if (e.data && e.data.deck === 'mute') deckMuted = !!e.data.muted; });
+function sfx(name) {
+  if (deckMuted) return;
+  try {
+    deckAudio = deckAudio || new (window.AudioContext || window.webkitAudioContext)();
+    var notes = { tap: [[740, 0, 0.05]], ok: [[660, 0, 0.12], [990, 0.09, 0.2]], no: [[220, 0, 0.22]], win: [[523, 0, 0.25], [659, 0.09, 0.25], [784, 0.18, 0.25], [1047, 0.27, 0.5]] }[name] || [];
+    notes.forEach(function (n) {
+      var o = deckAudio.createOscillator(), g = deckAudio.createGain(), t = deckAudio.currentTime + n[1];
+      o.type = name === 'no' ? 'sine' : 'triangle'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + n[2]);
+      o.connect(g); g.connect(deckAudio.destination); o.start(t); o.stop(t + n[2] + 0.03);
+    });
+  } catch (e) {}
+}
+/* 星星：stars.save('07', 3) 记下第 7 页得了 3 颗；stars.total() 读全课累计。同一页重玩只留最高分。 */
+var stars = {
+  key: 'deck:stars:' + document.title.split('·')[0].trim(),
+  all: function () { try { return JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { return {}; } },
+  save: function (page, n) { var a = this.all(); a[page] = Math.max(a[page] || 0, n); try { localStorage.setItem(this.key, JSON.stringify(a)); } catch (e) {} },
+  total: function () { var a = this.all(), t = 0; for (var k in a) t += a[k]; return t; }
+};
+/* 动一下：fx(元素, 'shake') 答错时抖一抖，fx(元素, 'pop') 答对时弹一下 */
+function fx(el, name) { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); }
+</script>
+<script>
+/* ========== 本页脚本：内容数据写在最上面，逻辑写在下面 ========== */
+const GLOVE_COLORS = [
+  { key: 'red',   name: '红手套', fill: 'var(--glove-red)',   stroke: 'var(--glove-red)',   txt: 'var(--accent-ink)' },
+  { key: 'white', name: '白手套', fill: 'var(--glove-white)', stroke: 'var(--ink)',         txt: 'var(--ink)'        },
+  { key: 'blue',  name: '蓝手套', fill: 'var(--glove-blue)',  stroke: 'var(--glove-blue)',  txt: 'var(--accent-ink)' }
+];
+
+const DEMO_CONFIG = {
+  totalGloves: 12, // 共 6 双 = 12 只（每种颜色 2 左 + 2 右）
+  questions: {
+    q1: {
+      titleHtml: '<span class="hl">至少</span>取出几只，才能<span class="hl">保证</span>一定有一双同色的手套？',
+      // 最不利：把 6 只左手全部摸光（红左2 + 白左2 + 蓝左2），再摸 1 只右手（红右）立刻成双！
+      sequence: [
+        { color: 'red',   hand: 'L' }, { color: 'red',   hand: 'L' },
+        { color: 'white', hand: 'L' }, { color: 'white', hand: 'L' },
+        { color: 'blue',  hand: 'L' }, { color: 'blue',  hand: 'L' },
+        { color: 'red',   hand: 'R' }
+      ],
+      formula: '2 + 2 + 2 + 1 = 7 只',
+      winColor: 'red'
+    },
+    q2: {
+      titleHtml: '<span class="hl">至少</span>取出几只，才能<span class="hl">保证</span>一定能取到一双红色手套？',
+      // 最不利：先把白4只、蓝4只全摸光（8只）→ 再摸2只红左手（10只）→ 再摸1只红右手成双！
+      sequence: [
+        { color: 'white', hand: 'L' }, { color: 'white', hand: 'L' }, { color: 'white', hand: 'R' }, { color: 'white', hand: 'R' },
+        { color: 'blue',  hand: 'L' }, { color: 'blue',  hand: 'L' }, { color: 'blue',  hand: 'R' }, { color: 'blue',  hand: 'R' },
+        { color: 'red',   hand: 'L' }, { color: 'red',   hand: 'L' },
+        { color: 'red',   hand: 'R' }
+      ],
+      formula: '4 + 4 + 2 + 1 = 11 只',
+      winColor: 'red'
+    }
+  }
+};
+
+let currentQ = 'q1';
+let step = 0;
+let animateNew = false;
+
+const svg = document.getElementById('sceneSvg');
+const titleText = document.getElementById('titleText');
+const undoBtn = document.getElementById('undoBtn');
+const resetBtn = document.getElementById('resetBtn');
+const modeBtns = [...document.querySelectorAll('.mode-btn')];
+
+/* 绘制一只带清晰大拇指方向的内联 SVG 手套（hand: 'L' 左手大拇指朝右 | 'R' 右手大拇指朝左） */
+function drawGlove(cx, cy, colorCfg, hand, cls) {
+  const flip = hand === 'R' ? -1 : 1;
+  // 左手基础轮廓（手背朝前：四指向上，大拇指明显向右伸出）
+  const bodyPath = 'M-16 20 L-16 -6 C-16 -18 -11 -22 -8 -18 L-8 -22 C-8 -27 -2 -27 -2 -21 L-2 -24 C-2 -29 4 -29 4 -22 L4 -20 C4 -25 10 -24 10 -17 L10 -3 L16 -8 C20 -11 25 -7 21 -2 L13 10 L13 20 Z';
+  return `
+    <g class="${cls || ''}" transform="translate(${cx}, ${cy})">
+      <g transform="scale(${flip}, 1)">
+        <path d="${bodyPath}" fill="${colorCfg.fill}" stroke="${colorCfg.stroke}" stroke-width="2.1" stroke-linejoin="round"/>
+        <!-- 袖口 -->
+        <rect x="-16" y="18" width="29" height="7" rx="3" fill="${colorCfg.fill}" stroke="${colorCfg.stroke}" stroke-width="2"/>
+      </g>
+      <!-- 掌心正写“左 / 右”标识 -->
+      <text x="${hand === 'L' ? -2 : 2}" y="9" text-anchor="middle" fill="${colorCfg.txt}" font-size="13" font-weight="800">${hand === 'L' ? '左' : '右'}</text>
+    </g>
+  `;
+}
+
+function render() {
+  const q = DEMO_CONFIG.questions[currentQ];
+  const drawn = q.sequence.slice(0, step);
+  const done = step >= q.sequence.length;
+  const remainTotal = DEMO_CONFIG.totalGloves - step;
+  const lastItem = step > 0 ? drawn[step - 1] : null;
+
+  // 统计每种颜色的左手、右手已取只数
+  const counts = {
+    red:   { L: 0, R: 0 },
+    white: { L: 0, R: 0 },
+    blue:  { L: 0, R: 0 }
+  };
+  drawn.forEach(item => counts[item.color][item.hand]++);
+
+  titleText.innerHTML = q.titleHtml;
+  modeBtns.forEach(b => b.classList.toggle('on', b.dataset.q === currentQ));
+  undoBtn.style.display = step > 0 ? 'inline-flex' : 'none';
+  resetBtn.style.display = step > 0 ? 'inline-flex' : 'none';
+
+  let html = '';
+
+  // 1. 左侧：不透明大箱子（点击摸出 1 只手套）
+  const boxCx = 162;
+  const boxCanTap = !done;
+  html += `
+    <g id="boxNode" class="${boxCanTap ? 'box-tap' : ''}">
+      <!-- 箱盖 -->
+      <rect x="${boxCx - 110}" y="96" width="220" height="32" rx="10" fill="var(--surface-2)" stroke="${done ? 'var(--accent)' : 'var(--ink)'}" stroke-width="${done ? 3 : 2.4}"/>
+      <!-- 顶部伸手口 -->
+      <ellipse cx="${boxCx}" cy="112" rx="38" ry="7" fill="var(--bg)" stroke="var(--line)" stroke-width="1.5"/>
+      <!-- 箱身 -->
+      <rect x="${boxCx - 100}" y="124" width="200" height="174" rx="18" fill="var(--surface-2)" stroke="${done ? 'var(--accent)' : 'var(--ink)'}" stroke-width="${done ? 3 : 2.4}"/>
+      <text x="${boxCx}" y="206" text-anchor="middle" fill="${done ? 'var(--accent)' : 'var(--ink)'}" font-size="40" font-weight="800" class="num">
+        ${done ? '成双' : '?'}
+      </text>
+      <text x="${boxCx}" y="248" text-anchor="middle" fill="var(--ink-2)" font-size="16" font-weight="700" class="num">
+        箱内剩 ${remainTotal} 只
+      </text>
+      <text x="${boxCx}" y="276" text-anchor="middle" fill="var(--ink-3)" font-size="15" font-weight="700" class="num">
+        已取 ${step} 只
+      </text>
+    </g>
+  `;
+
+  // 2. 右侧：左手区 | 右手区 分栏标题与中轴分隔线
+  const leftSlotsX = [516, 616];
+  const rightSlotsX = [764, 864];
+  const divX = 690;
+  const rowYs = [118, 210, 302];
+
+  html += `
+    <text x="566" y="48" text-anchor="middle" fill="var(--ink)" font-size="18" font-weight="800">左手区</text>
+    <text x="814" y="48" text-anchor="middle" fill="var(--ink)" font-size="18" font-weight="800">右手区</text>
+    <line x1="${divX}" y1="34" x2="${divX}" y2="346" stroke="var(--line)" stroke-width="2" stroke-dasharray="6 5"/>
+  `;
+
+  // 3. 红、白、蓝三行展示槽
+  GLOVE_COLORS.forEach((col, rIdx) => {
+    const cy = rowYs[rIdx];
+    const lCnt = counts[col.key].L;
+    const rCnt = counts[col.key].R;
+    const isWinRow = done && col.key === q.winColor;
+
+    html += `
+      <rect x="344" y="${cy - 38}" width="664" height="76" rx="16" fill="${isWinRow ? 'var(--bg)' : 'var(--surface)'}" stroke="${isWinRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isWinRow ? 2.8 : 1.5}"/>
+      <text x="410" y="${cy + 7}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink)'}" font-size="18" font-weight="800">${col.name}</text>
+      <text x="954" y="${cy + 7}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink-2)'}" font-size="15" font-weight="800" class="num">
+        ${lCnt}左 ${rCnt}右
+      </text>
+    `;
+
+    // 左手区 2 槽
+    for (let i = 0; i < 2; i++) {
+      const cx = leftSlotsX[i];
+      if (i < lCnt) {
+        const isLatest = animateNew && lastItem && lastItem.color === col.key && lastItem.hand === 'L' && i === lCnt - 1;
+        html += drawGlove(cx, cy, col, 'L', isLatest ? 'glove-pop' : '');
+      } else {
+        html += `<rect x="${cx - 22}" y="${cy - 24}" width="44" height="48" rx="10" fill="none" stroke="var(--line)" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+      }
+    }
+
+    // 右手区 2 槽
+    for (let i = 0; i < 2; i++) {
+      const cx = rightSlotsX[i];
+      if (i < rCnt) {
+        const isLatest = animateNew && lastItem && lastItem.color === col.key && lastItem.hand === 'R' && i === rCnt - 1;
+        html += drawGlove(cx, cy, col, 'R', isLatest ? 'glove-pop' : '');
+      } else {
+        html += `<rect x="${cx - 22}" y="${cy - 24}" width="44" height="48" rx="10" fill="none" stroke="var(--line)" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+      }
+    }
+
+    // 达成时用小徽章标出“1 双成对！”
+    if (isWinRow) {
+      html += `
+        <g class="new-pop">
+          <rect x="${divX - 30}" y="${cy - 14}" width="60" height="28" rx="14" fill="var(--accent)"/>
+          <text x="${divX}" y="${cy + 5}" text-anchor="middle" fill="var(--accent-ink)" font-size="13" font-weight="800">成一双</text>
+        </g>
+      `;
+    }
+  });
+
+  // 4. 达成后底部简洁算式条
+  if (done) {
+    html += `
+      <g class="new-pop">
+        <rect x="410" y="366" width="520" height="46" rx="23" fill="var(--accent)"/>
+        <text x="670" y="396" text-anchor="middle" fill="var(--accent-ink)" font-size="21" font-weight="800" class="num">
+          至少取出：${q.formula}
+        </text>
+      </g>
+    `;
+  }
+
+  svg.innerHTML = html;
+  animateNew = false;
+
+  const boxEl = document.getElementById('boxNode');
+  if (boxEl && boxCanTap) {
+    boxEl.addEventListener('click', () => {
+      step++;
+      animateNew = true;
+      sfx(step >= q.sequence.length ? 'win' : 'tap');
+      render();
+    });
+  }
+}
+
+modeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const nextQ = btn.dataset.q;
+    if (nextQ === currentQ) return;
+    currentQ = nextQ;
+    step = 0;
+    animateNew = false;
+    sfx('tap');
+    render();
+  });
+});
+
+undoBtn.addEventListener('click', () => {
+  if (step <= 0) return;
+  step--;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
+
+resetBtn.addEventListener('click', () => {
+  step = 0;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
+
+const helpBtn = document.getElementById('helpBtn');
+const guideMask = document.getElementById('guideMask');
+const guideClose = document.getElementById('guideClose');
+function toggleGuide(open) {
+  guideMask.classList.toggle('open', open);
+  guideMask.setAttribute('aria-hidden', open ? 'false' : 'true');
+}
+helpBtn.addEventListener('click', () => { sfx('tap'); toggleGuide(true); });
+guideClose.addEventListener('click', () => { sfx('tap'); toggleGuide(false); });
+guideMask.addEventListener('click', e => { if (e.target === guideMask) toggleGuide(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && guideMask.classList.contains('open')) toggleGuide(false); });
+
+render();
+</script>
+</body>
+</html>

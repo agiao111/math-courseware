@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>等差数列 · 算算一共多少人</title>
+<style>
+/* ========== 一、配色：蓝图里选定的那一组，整套课件每一页完全一样 ========== */
+:root {
+  --bg: #F2F4F6;                      /* 底色 */
+  --surface: #FFFFFF;                 /* 卡片、面板 */
+  --surface-2: #E4E8EC;               /* 凹槽、轨道、未选中的底 */
+  --ink: #14171C;                     /* 主文字 */
+  --ink-2: #4D5560;                   /* 次要文字 */
+  --ink-3: #68717D;                   /* 说明文字 */
+  --line: rgba(20, 23, 28, 0.12);     /* 描边、分隔线 */
+  --accent: #2F5BEA;                  /* 唯一的强调色 */
+  --accent-ink: #FFFFFF;              /* 强调色上面的文字 */
+}
+/* ========== 二、骨架和部件：每一页完全一样，不要改 ========== */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: clamp(16px, calc(min(1vw, 1.78vh) * 1.12), 34px); }   /* 1rem 跟着屏幕等比缩放，1080p 下约 21px。尺寸都用 rem 写 */
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-size: 1rem; line-height: 1.7; overflow: hidden;
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+h1 { font-size: 3rem; line-height: 1.15; font-weight: 800; text-wrap: balance; }
+h2 { font-size: 2rem; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+h3 { font-size: 1.3rem; line-height: 1.3; font-weight: 700; }
+button { font: inherit; color: inherit; }
+svg { display: block; max-width: 100%; }
+/* 舞台：占满整屏。内容区 main 吃掉标题以下的全部空间 */
+.stage { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 1.2rem;
+  padding: clamp(20px, 4.5vh, 64px) clamp(20px, 5vw, 110px) clamp(16px, 3vh, 44px); }
+.stage > main { flex: 1; min-height: 0; }
+.kicker { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); }
+.lead { font-size: 1.25rem; color: var(--ink-2); max-width: 30em; }
+.small { font-size: max(0.8rem, 14px); color: var(--ink-3); }
+.num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.hl { color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 52px; padding: 0.5em 1.6em;
+  border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer;
+  transition: transform 0.12s, filter 0.15s, opacity 0.15s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: scale(0.97); }
+.btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.card { background: var(--surface); border-radius: 1rem; padding: 1.4rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.8em; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-2); font-size: max(0.8rem, 14px); font-weight: 600; white-space: nowrap; }
+/* 反馈区：固定放在页面里的一行，不用弹窗。对 = 强调色加对勾；错 = 文字说明加抖动，不用红色 */
+.note { min-height: 3.4em; color: var(--ink-2); }
+.note.good { color: var(--accent); }
+.note.bad { color: var(--ink); }
+.shake { animation: shake 0.32s linear; }
+.pop { animation: pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@keyframes pop { 50% { transform: scale(1.14); } }
+/* 入场：给元素加 class="in"，再用 style="--i:1" 排先后 */
+.in { animation: in 0.56s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 80ms + 100ms); }
+@keyframes in { from { opacity: 0; transform: translateY(1.2rem); } }
+/* 小屏：改成可以上下滚动的单列 */
+@media (max-width: 720px) {
+  body { overflow: auto; }
+  .stage { height: auto; min-height: 100dvh; }
+  h1 { font-size: 2.2rem; } h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+/* ========== 三、本页样式：只有这一段每页不同 ========== */
+.simple-main { display: flex; flex-direction: column; gap: 1.1rem; height: 100%; }
+.canvas-wrap { flex: 1; min-height: 0; background: var(--surface); border-radius: 1.2rem; padding: 1rem 1.4rem; display: flex; align-items: center; justify-content: center; }
+.scene-svg { width: 100%; height: 100%; max-height: 100%; user-select: none; }
+.bottom-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; min-height: 52px; }
+.btn-group { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+
+/* 练习输入区 */
+.quiz-controls { display: none; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.quiz-controls.show { display: flex; }
+.ans-input { width: 6.2rem; height: 52px; border-radius: 0.8rem; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.4rem; font-weight: 800; text-align: center; outline: none; transition: border-color 0.15s; }
+.ans-input:focus { border-color: var(--accent); }
+.quiz-note { min-height: 1.8em; font-size: 1.05rem; font-weight: 600; color: var(--ink-2); }
+.quiz-note.good { color: var(--accent); }
+.quiz-note.bad { color: var(--ink); }
+
+.tap-target { cursor: pointer; transition: opacity 0.2s ease; }
+.tap-target:hover { opacity: 0.86; }
+.new-pop { animation: nodePop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes nodePop { from { opacity: 0; transform: translateY(8px) scale(0.94); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 720px) { .bottom-bar { flex-direction: column; align-items: flex-start; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <header>
+    <p class="kicker in" id="kickerText">等差数列 · 算算一共多少人</p>
+    <h1 class="in" style="--i:1" id="titleText">只看到首尾，全队一共有<span class="hl">多少人</span>？</h1>
+  </header>
+
+  <main class="simple-main">
+    <section class="canvas-wrap in" style="--i:2">
+      <svg class="scene-svg" viewBox="0 0 1040 385" id="sceneSvg" aria-label="计算全队人数课堂演示图"></svg>
+    </section>
+
+    <section class="bottom-bar in" style="--i:3">
+      <!-- 演示模式：留白给老师讲解，仅在操作后显示重新演示 -->
+      <div class="btn-group" id="demoControls">
+        <button class="btn ghost" id="resetBtn" style="display:none;">重新演示</button>
+      </div>
+
+      <!-- 练习模式控制 -->
+      <div class="quiz-controls" id="quizControls">
+        <input type="number" class="ans-input num" id="ansInput" inputmode="numeric" placeholder="?">
+        <button class="btn" id="checkBtn">核对答案</button>
+        <button class="btn ghost" id="newQuizBtn">换一题</button>
+        <span class="quiz-note" id="quizNote"></span>
+      </div>
+
+      <!-- 模式切换按钮 -->
+      <div class="btn-group">
+        <button class="btn ghost" id="toggleModeBtn">出题练一练</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+/* ========== 公共脚本：每一页完全一样，不要改 ========== */
+/* 翻页：页面在播放器里时，把翻页相关的按键交给播放器。页面里想主动翻页，调用 deck('next')。 */
+function deck(cmd, index) { if (parent !== window) parent.postMessage({ deck: cmd, index: index }, '*'); }
+addEventListener('keydown', function (e) {
+  if (parent === window || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (/^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|Escape|g|G|f|F|m|M)$/.test(e.key)) parent.postMessage({ deck: 'key', key: e.key }, '*');
+});
+/* 音效：sfx('tap') 点击，sfx('ok') 正确，sfx('no') 错误，sfx('win') 过关。播放器静音时自动不响。 */
+var deckMuted = false, deckAudio = null;
+try { deckMuted = localStorage.getItem('deck:muted') === '1'; } catch (e) {}
+addEventListener('message', function (e) { if (e.data && e.data.deck === 'mute') deckMuted = !!e.data.muted; });
+function sfx(name) {
+  if (deckMuted) return;
+  try {
+    deckAudio = deckAudio || new (window.AudioContext || window.webkitAudioContext)();
+    var notes = { tap: [[740, 0, 0.05]], ok: [[660, 0, 0.12], [990, 0.09, 0.2]], no: [[220, 0, 0.22]], win: [[523, 0, 0.25], [659, 0.09, 0.25], [784, 0.18, 0.25], [1047, 0.27, 0.5]] }[name] || [];
+    notes.forEach(function (n) {
+      var o = deckAudio.createOscillator(), g = deckAudio.createGain(), t = deckAudio.currentTime + n[1];
+      o.type = name === 'no' ? 'sine' : 'triangle'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + n[2]);
+      o.connect(g); g.connect(deckAudio.destination); o.start(t); o.stop(t + n[2] + 0.03);
+    });
+  } catch (e) {}
+}
+/* 星星：stars.save('07', 3) 记下第 7 页得了 3 颗；stars.total() 读全课累计。同一页重玩只留最高分。 */
+var stars = {
+  key: 'deck:stars:' + document.title.split('·')[0].trim(),
+  all: function () { try { return JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { return {}; } },
+  save: function (page, n) { var a = this.all(); a[page] = Math.max(a[page] || 0, n); try { localStorage.setItem(this.key, JSON.stringify(a)); } catch (e) {} },
+  total: function () { var a = this.all(), t = 0; for (var k in a) t += a[k]; return t; }
+};
+/* 动一下：fx(元素, 'shake') 答错时抖一抖，fx(元素, 'pop') 答对时弹一下 */
+function fx(el, name) { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); }
+</script>
+<script>
+/* ========== 本页脚本：内容数据写在最上面，逻辑写在下面 ========== */
+const DEMO_CONFIG = {
+  // 演示环节默认队列：3, 7, 11, ..., 27（每次 +4，共 7 人）
+  demoQueue: { first: 3, step: 4, last: 27 },
+
+  // 练习环节题库（适合小学四年级，可自由增删修改）
+  quizPool: [
+    { first: 2, step: 3, last: 17 },   // 共 6 人
+    { first: 5, step: 4, last: 33 },   // 共 8 人
+    { first: 1, step: 5, last: 41 },   // 共 9 人
+    { first: 4, step: 6, last: 40 },   // 共 7 人
+    { first: 6, step: 5, last: 56 },   // 共 11 人
+    { first: 3, step: 4, last: 47 },   // 共 12 人
+    { first: 7, step: 3, last: 37 },   // 共 11 人
+    { first: 10, step: 5, last: 85 }   // 共 16 人
+  ]
+};
+
+// 课堂演示操作顺序（无多余指令提示，由老师节奏控制）：
+// 0 → 点队长 → 1 → 点最后一位 → 2（出现连接箭头）→ 点箭头 → 3（显示差值）→ 再点差值 → 4（显示口号次数，队长在框外）→ 点队长 → 5（队长归队，揭晓总人数）
+let mode = 'demo';
+let demoStage = 0;
+
+let quizIdx = -1;
+let currentQuiz = null;
+let quizSolved = false;
+let quizForgotCap = false;
+
+const svg = document.getElementById('sceneSvg');
+const kickerText = document.getElementById('kickerText');
+const titleText = document.getElementById('titleText');
+const demoControls = document.getElementById('demoControls');
+const resetBtn = document.getElementById('resetBtn');
+const quizControls = document.getElementById('quizControls');
+const ansInput = document.getElementById('ansInput');
+const checkBtn = document.getElementById('checkBtn');
+const newQuizBtn = document.getElementById('newQuizBtn');
+const quizNote = document.getElementById('quizNote');
+const toggleModeBtn = document.getElementById('toggleModeBtn');
+
+/* ---------- 演示模式渲染 ---------- */
+function renderDemo() {
+  const q = DEMO_CONFIG.demoQueue;
+  const diff = q.last - q.first;
+  const shouts = diff / q.step;
+  const total = shouts + 1;
+  const baseY = 304;
+
+  kickerText.textContent = '等差数列 · 算算一共多少人';
+  titleText.innerHTML = '只看到首尾，全队一共有<span class="hl">多少人</span>？';
+  demoControls.style.display = 'flex';
+  quizControls.classList.remove('show');
+  toggleModeBtn.textContent = '出题练一练';
+  resetBtn.style.display = demoStage > 0 ? 'inline-flex' : 'none';
+
+  const slots = [
+    { x: 118, pos: 1, val: q.first, h: 66, isCap: true },
+    { x: 298, pos: 2, val: q.first + q.step, h: 88 },
+    { x: 478, pos: 3, val: q.first + q.step * 2, h: 110 },
+    { x: 682, ellipsis: true },
+    { x: 896, pos: total, val: q.last, h: 150, isLast: true }
+  ];
+
+  let html = `
+    <defs>
+      <marker id="arrowEnd" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+        <path d="M1 1 L11 6 L1 11 Z" fill="var(--accent)"/>
+      </marker>
+    </defs>
+    <line x1="36" y1="${baseY}" x2="1004" y2="${baseY}" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
+  `;
+
+  // 阶段 2 及以上：连接队长与最后一位的箭头（点箭头出差值，再点差值出口号次数）
+  if (demoStage >= 2) {
+    const arrowInteractive = demoStage === 2 || demoStage === 3;
+    html += `
+      <g id="arrowGroup" class="${arrowInteractive ? 'tap-target' : ''} ${demoStage === 2 ? 'new-pop' : ''}">
+        <rect x="110" y="16" width="796" height="66" fill="transparent"/>
+        <path d="M118 78 L118 46 L890 46" fill="none" stroke="var(--accent)" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arrowEnd)"/>
+        <line x1="896" y1="54" x2="896" y2="82" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="4 4"/>
+        ${demoStage === 2 ? `
+          <circle cx="507" cy="46" r="18" fill="var(--accent)"/>
+          <text x="507" y="52" text-anchor="middle" fill="var(--accent-ink)" font-size="18" font-weight="800" class="num">?</text>
+        ` : `
+          <rect x="360" y="24" width="294" height="44" rx="22" fill="var(--bg)" stroke="var(--accent)" stroke-width="2.2"/>
+          <text x="507" y="52" text-anchor="middle" fill="var(--ink)" font-size="19" font-weight="800" class="num">
+            ${q.last} − ${q.first} = <tspan fill="var(--accent)">${diff}</tspan>
+          </text>
+        `}
+      </g>
+    `;
+  }
+
+  // 阶段 4：算出喊口号次数（虚线框框住后面队员，队长自然留在框外）
+  if (demoStage === 4) {
+    html += `
+      <g class="new-pop">
+        <rect x="236" y="122" width="722" height="236" rx="22" fill="none" stroke="var(--accent)" stroke-width="2.8" stroke-dasharray="8 6"/>
+        <rect x="438" y="102" width="320" height="40" rx="20" fill="var(--accent)"/>
+        <text x="598" y="128" text-anchor="middle" fill="var(--accent-ink)" font-size="18" font-weight="800" class="num">
+          ${diff} ÷ ${q.step} = ${shouts} 次口号
+        </text>
+      </g>
+    `;
+  }
+
+  // 阶段 5：队长归队（实线框包住全队）
+  if (demoStage === 5) {
+    html += `
+      <g class="new-pop">
+        <rect x="56" y="122" width="902" height="236" rx="22" fill="none" stroke="var(--accent)" stroke-width="3"/>
+        <rect x="382" y="102" width="250" height="42" rx="21" fill="var(--accent)"/>
+        <text x="507" y="129" text-anchor="middle" fill="var(--accent-ink)" font-size="19" font-weight="800" class="num">
+          ${shouts} + 1 = ${total} 人
+        </text>
+      </g>
+    `;
+  }
+
+  // 前两段口号弧线
+  for (let i = 0; i < 2; i++) {
+    const a = slots[i], b = slots[i + 1];
+    const mid = (a.x + b.x) / 2;
+    const arcY = baseY - Math.max(a.h, b.h) - 36;
+    html += `
+      <path d="M${a.x + 24} ${baseY - a.h - 12} Q${mid} ${arcY - 22} ${b.x - 24} ${baseY - b.h - 12}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="5 4"/>
+      <rect x="${mid - 28}" y="${arcY - 14}" width="56" height="26" rx="13" fill="var(--bg)"/>
+      <text x="${mid}" y="${arcY + 4}" text-anchor="middle" fill="var(--accent)" font-size="15" font-weight="800" class="num">+${q.step}</text>
+      <text x="${mid}" y="${arcY - 20}" text-anchor="middle" fill="var(--ink-3)" font-size="13">第${i + 1}次</text>
+    `;
+  }
+
+  // 绘制队列角色
+  slots.forEach(s => {
+    if (s.ellipsis) {
+      html += `
+        <text x="${s.x}" y="${baseY - 54}" text-anchor="middle" fill="var(--ink-3)" font-size="34" font-weight="800">· · ·</text>
+        <text x="${s.x}" y="${baseY - 20}" text-anchor="middle" fill="var(--accent)" font-size="15" font-weight="700">每次 +${q.step}</text>
+      `;
+      return;
+    }
+
+    const y = baseY - s.h;
+    const capClickable = s.isCap && (demoStage === 0 || demoStage === 4);
+    const lastClickable = s.isLast && demoStage === 1;
+    const isPickedCap = s.isCap && demoStage >= 1 && demoStage !== 4;
+    const isPickedLast = s.isLast && demoStage >= 2;
+
+    const boxFill = s.isCap
+      ? (isPickedCap ? 'var(--accent)' : 'var(--ink)')
+      : (s.isLast ? (isPickedLast ? 'var(--accent)' : 'var(--ink)') : 'var(--surface-2)');
+    const txtFill = s.isCap || s.isLast ? 'var(--accent-ink)' : 'var(--ink)';
+    const headFill = s.isCap || s.isLast ? boxFill : 'var(--surface)';
+    const headStroke = s.isCap || s.isLast ? boxFill : 'var(--ink-3)';
+
+    const idAttr = s.isCap ? 'id="capNode"' : (s.isLast ? 'id="lastNode"' : '');
+    const tapCls = (capClickable || lastClickable) ? 'tap-target' : '';
+
+    html += `
+      <g ${idAttr} class="${tapCls}">
+        <rect x="${s.x - 54}" y="${y - 68}" width="108" height="${s.h + 128}" fill="transparent"/>
+        <rect x="${s.x - 42}" y="${y}" width="84" height="${s.h}" rx="14" fill="${boxFill}"/>
+        <circle cx="${s.x}" cy="${y - 24}" r="18" fill="${headFill}" stroke="${headStroke}" stroke-width="2.4"/>
+        ${s.isCap ? `
+          <line x1="${s.x - 24}" y1="${y - 56}" x2="${s.x - 24}" y2="${y - 12}" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M${s.x - 24} ${y - 56} L${s.x + 2} ${y - 47} L${s.x - 24} ${y - 38} Z" fill="var(--accent)"/>
+        ` : ''}
+        <text x="${s.x}" y="${y + s.h / 2 + 10}" text-anchor="middle" fill="${txtFill}" font-size="26" font-weight="800" class="num">${s.val}</text>
+        <text x="${s.x}" y="${baseY + 30}" text-anchor="middle" fill="${(s.isLast && demoStage === 5) || (s.isCap && demoStage >= 1 && demoStage !== 4) ? 'var(--accent)' : (s.isCap ? 'var(--ink)' : 'var(--ink-2)')}" font-size="17" font-weight="${s.isCap || s.isLast ? 800 : 600}">
+          ${s.isCap ? '队长' : (s.isLast ? (demoStage === 5 ? '第 ' + total + ' 位' : '第 ? 位') : '第 ' + s.pos + ' 位')}
+        </text>
+        ${s.isCap ? `<text x="${s.x}" y="${baseY + 54}" text-anchor="middle" fill="var(--ink-3)" font-size="13">第 1 位</text>` : ''}
+      </g>
+    `;
+  });
+
+  svg.innerHTML = html;
+
+  // 绑定画布直接点击事件
+  const capNode = document.getElementById('capNode');
+  const lastNode = document.getElementById('lastNode');
+  const arrowGroup = document.getElementById('arrowGroup');
+
+  if (capNode) {
+    capNode.addEventListener('click', () => {
+      if (demoStage === 0) {
+        demoStage = 1;
+        sfx('tap');
+        renderDemo();
+        const el = document.getElementById('capNode');
+        if (el) fx(el, 'pop');
+      } else if (demoStage === 4) {
+        demoStage = 5;
+        sfx('win');
+        renderDemo();
+        const el = document.getElementById('capNode');
+        if (el) fx(el, 'pop');
+      }
+    });
+  }
+
+  if (lastNode) {
+    lastNode.addEventListener('click', () => {
+      if (demoStage === 1) {
+        demoStage = 2;
+        sfx('ok');
+        renderDemo();
+      }
+    });
+  }
+
+  if (arrowGroup) {
+    arrowGroup.addEventListener('click', () => {
+      if (demoStage === 2) {
+        demoStage = 3;
+        sfx('ok');
+        renderDemo();
+      } else if (demoStage === 3) {
+        demoStage = 4;
+        sfx('ok');
+        renderDemo();
+        const capEl = document.getElementById('capNode');
+        if (capEl) fx(capEl, 'shake');
+      }
+    });
+  }
+}
+
+/* ---------- 练习模式渲染 ---------- */
+function pickNextQuiz() {
+  const pool = DEMO_CONFIG.quizPool;
+  quizIdx = (quizIdx + 1) % pool.length;
+  currentQuiz = pool[quizIdx];
+  quizSolved = false;
+  quizForgotCap = false;
+  ansInput.value = '';
+  ansInput.disabled = false;
+  checkBtn.disabled = false;
+  quizNote.className = 'quiz-note';
+  quizNote.textContent = '';
+  renderQuiz();
+  ansInput.focus();
+}
+
+function renderQuiz() {
+  const q = currentQuiz;
+  const diff = q.last - q.first;
+  const shouts = diff / q.step;
+  const total = shouts + 1;
+  const baseY = 304;
+
+  kickerText.textContent = '等差数列 · 练一练';
+  titleText.innerHTML = `最后一位 <span class="hl num">${q.last}</span> 是第几位？`;
+  demoControls.style.display = 'none';
+  quizControls.classList.add('show');
+  toggleModeBtn.textContent = '回到演示';
+
+  const slots = [
+    { x: 118, pos: 1, val: q.first, h: 66, isCap: true },
+    { x: 298, pos: 2, val: q.first + q.step, h: 88 },
+    { x: 478, pos: 3, val: q.first + q.step * 2, h: 110 },
+    { x: 682, ellipsis: true },
+    { x: 896, pos: total, val: q.last, h: 150, isLast: true }
+  ];
+
+  let html = `<line x1="36" y1="${baseY}" x2="1004" y2="${baseY}" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>`;
+
+  if (quizSolved) {
+    html += `
+      <g class="new-pop">
+        <path d="M118 76 L118 46 L896 46 L896 76" fill="none" stroke="var(--accent)" stroke-width="2.6"/>
+        <rect x="296" y="24" width="422" height="44" rx="22" fill="var(--accent)"/>
+        <text x="507" y="52" text-anchor="middle" fill="var(--accent-ink)" font-size="18" font-weight="800" class="num">
+          ${diff} ÷ ${q.step} + 1 = ${total} 人
+        </text>
+      </g>
+    `;
+  }
+
+  for (let i = 0; i < 2; i++) {
+    const a = slots[i], b = slots[i + 1];
+    const mid = (a.x + b.x) / 2;
+    const arcY = baseY - Math.max(a.h, b.h) - 36;
+    html += `
+      <path d="M${a.x + 24} ${baseY - a.h - 12} Q${mid} ${arcY - 22} ${b.x - 24} ${baseY - b.h - 12}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="5 4"/>
+      <rect x="${mid - 28}" y="${arcY - 14}" width="56" height="26" rx="13" fill="var(--bg)"/>
+      <text x="${mid}" y="${arcY + 4}" text-anchor="middle" fill="var(--accent)" font-size="15" font-weight="800" class="num">+${q.step}</text>
+      <text x="${mid}" y="${arcY - 20}" text-anchor="middle" fill="var(--ink-3)" font-size="13">第${i + 1}次</text>
+    `;
+  }
+
+  slots.forEach(s => {
+    if (s.ellipsis) {
+      html += `
+        <text x="${s.x}" y="${baseY - 54}" text-anchor="middle" fill="var(--ink-3)" font-size="34" font-weight="800">· · ·</text>
+        <text x="${s.x}" y="${baseY - 20}" text-anchor="middle" fill="var(--accent)" font-size="15" font-weight="700">每次 +${q.step}</text>
+      `;
+      return;
+    }
+
+    const y = baseY - s.h;
+    const boxFill = s.isCap
+      ? (quizSolved || quizForgotCap ? 'var(--accent)' : 'var(--ink)')
+      : (s.isLast ? 'var(--accent)' : 'var(--surface-2)');
+    const txtFill = s.isCap || s.isLast ? 'var(--accent-ink)' : 'var(--ink)';
+    const headFill = s.isCap || s.isLast ? boxFill : 'var(--surface)';
+    const headStroke = s.isCap || s.isLast ? boxFill : 'var(--ink-3)';
+
+    html += `
+      <g id="${s.isCap ? 'quizCap' : ''}">
+        <rect x="${s.x - 42}" y="${y}" width="84" height="${s.h}" rx="14" fill="${boxFill}"/>
+        <circle cx="${s.x}" cy="${y - 24}" r="18" fill="${headFill}" stroke="${headStroke}" stroke-width="2.4"/>
+        ${s.isCap ? `
+          <line x1="${s.x - 24}" y1="${y - 56}" x2="${s.x - 24}" y2="${y - 12}" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M${s.x - 24} ${y - 56} L${s.x + 2} ${y - 47} L${s.x - 24} ${y - 38} Z" fill="var(--accent)"/>
+        ` : ''}
+        <text x="${s.x}" y="${y + s.h / 2 + 10}" text-anchor="middle" fill="${txtFill}" font-size="26" font-weight="800" class="num">${s.val}</text>
+        <text x="${s.x}" y="${baseY + 30}" text-anchor="middle" fill="${s.isLast ? 'var(--accent)' : (s.isCap ? 'var(--ink)' : 'var(--ink-2)')}" font-size="17" font-weight="${s.isCap || s.isLast ? 800 : 600}">
+          ${s.isCap ? '队长' : (s.isLast ? (quizSolved ? '第 ' + total + ' 位' : '第 ? 位') : '第 ' + s.pos + ' 位')}
+        </text>
+        ${s.isCap ? `<text x="${s.x}" y="${baseY + 54}" text-anchor="middle" fill="var(--ink-3)" font-size="13">第 1 位</text>` : ''}
+      </g>
+    `;
+  });
+
+  svg.innerHTML = html;
+  if (quizForgotCap) {
+    const capEl = document.getElementById('quizCap');
+    if (capEl) fx(capEl, 'shake');
+  }
+}
+
+function checkQuizAnswer() {
+  if (quizSolved) return;
+  const q = currentQuiz;
+  const raw = ansInput.value.trim();
+  if (raw === '') {
+    sfx('no');
+    fx(ansInput, 'shake');
+    return;
+  }
+
+  const val = Number(raw);
+  const diff = q.last - q.first;
+  const shouts = diff / q.step;
+  const correct = shouts + 1;
+
+  if (val === correct) {
+    quizSolved = true;
+    quizForgotCap = false;
+    sfx('ok');
+    ansInput.disabled = true;
+    checkBtn.disabled = true;
+    quizNote.className = 'quiz-note good';
+    quizNote.textContent = '✓ 算对啦！';
+    renderQuiz();
+    fx(newQuizBtn, 'pop');
+  } else {
+    sfx('no');
+    fx(ansInput, 'shake');
+    quizNote.className = 'quiz-note bad';
+    if (val === shouts) {
+      quizForgotCap = true;
+      quizNote.textContent = '别忘了把队长也算进来哦！';
+      renderQuiz();
+    } else {
+      quizForgotCap = false;
+      quizNote.textContent = '再算算看！';
+      renderQuiz();
+    }
+  }
+}
+
+/* ---------- 事件绑定 ---------- */
+resetBtn.addEventListener('click', () => {
+  demoStage = 0;
+  sfx('tap');
+  renderDemo();
+});
+
+toggleModeBtn.addEventListener('click', () => {
+  sfx('tap');
+  if (mode === 'demo') {
+    mode = 'quiz';
+    pickNextQuiz();
+  } else {
+    mode = 'demo';
+    renderDemo();
+  }
+});
+
+checkBtn.addEventListener('click', checkQuizAnswer);
+ansInput.addEventListener('keydown', e => { if (e.key === 'Enter') checkQuizAnswer(); });
+newQuizBtn.addEventListener('click', () => {
+  sfx('tap');
+  pickNextQuiz();
+});
+
+renderDemo();
+</script>
+</body>
+</html>

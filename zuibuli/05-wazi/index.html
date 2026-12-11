@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>最不利原理 · 皮皮摸袜子</title>
+<style>
+/* ========== 一、配色：蓝图里选定的那一组，整套课件每一页完全一样 ========== */
+:root {
+  --bg: #F6F1E7;                      /* 底色 */
+  --surface: #FFFDF8;                 /* 卡片、面板 */
+  --surface-2: #EBE4D6;               /* 凹槽、轨道、未选中的底 */
+  --ink: #1F1B16;                     /* 主文字 */
+  --ink-2: #5A544A;                   /* 次要文字 */
+  --ink-3: #736D62;                   /* 说明文字 */
+  --line: rgba(31, 27, 22, 0.14);     /* 描边、分隔线 */
+  --accent: #C4411A;                  /* 唯一的强调色 */
+  --accent-ink: #FFFFFF;              /* 强调色上面的文字 */
+  /* 实物低饱和袜子色（仅用于袜子小图标本身） */
+  --sock-yellow: #D9A438;
+  --sock-green: #2E7D5B;
+  --sock-white: #FFFDF8;
+  --sock-red: #C4411A;
+  --sock-black: #1F1B16;
+}
+/* ========== 二、骨架和部件：每一页完全一样，不要改 ========== */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: clamp(16px, calc(min(1vw, 1.78vh) * 1.12), 34px); }   /* 1rem 跟着屏幕等比缩放，1080p 下约 21px。尺寸都用 rem 写 */
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-size: 1rem; line-height: 1.7; overflow: hidden;
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+h1 { font-size: 3rem; line-height: 1.15; font-weight: 800; text-wrap: balance; }
+h2 { font-size: 2rem; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+h3 { font-size: 1.3rem; line-height: 1.3; font-weight: 700; }
+button { font: inherit; color: inherit; }
+svg { display: block; max-width: 100%; }
+/* 舞台：占满整屏。内容区 main 吃掉标题以下的全部空间 */
+.stage { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 1.2rem;
+  padding: clamp(20px, 4.5vh, 64px) clamp(20px, 5vw, 110px) clamp(16px, 3vh, 44px); }
+.stage > main { flex: 1; min-height: 0; }
+.kicker { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); }
+.lead { font-size: 1.25rem; color: var(--ink-2); max-width: 30em; }
+.small { font-size: max(0.8rem, 14px); color: var(--ink-3); }
+.num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.hl { color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 52px; padding: 0.5em 1.6em;
+  border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer;
+  transition: transform 0.12s, filter 0.15s, opacity 0.15s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: scale(0.97); }
+.btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.card { background: var(--surface); border-radius: 1rem; padding: 1.4rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.8em; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-2); font-size: max(0.8rem, 14px); font-weight: 600; white-space: nowrap; }
+/* 反馈区：固定放在页面里的一行，不用弹窗。对 = 强调色加对勾；错 = 文字说明加抖动，不用红色 */
+.note { min-height: 3.4em; color: var(--ink-2); }
+.note.good { color: var(--accent); }
+.note.bad { color: var(--ink); }
+.shake { animation: shake 0.32s linear; }
+.pop { animation: pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@keyframes pop { 50% { transform: scale(1.14); } }
+/* 入场：给元素加 class="in"，再用 style="--i:1" 排先后 */
+.in { animation: in 0.56s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 80ms + 100ms); }
+@keyframes in { from { opacity: 0; transform: translateY(1.2rem); } }
+/* 小屏：改成可以上下滚动的单列 */
+@media (max-width: 720px) {
+  body { overflow: auto; }
+  .stage { height: auto; min-height: 100dvh; }
+  h1 { font-size: 2.2rem; } h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+/* ========== 三、本页样式：只有这一段每页不同 ========== */
+.head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8rem; }
+.help-btn { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-3); display: grid; place-items: center; cursor: pointer; transition: border-color 0.15s, color 0.15s, transform 0.12s; }
+.help-btn:hover { border-color: var(--accent); color: var(--accent); }
+.help-btn:active { transform: scale(0.92); }
+.guide-mask { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--ink) 40%, transparent); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.guide-mask.open { opacity: 1; pointer-events: auto; }
+.guide-card { width: min(32rem, 100%); max-height: 86dvh; overflow-y: auto; background: var(--surface); border: 1.5px solid var(--line); border-radius: 1.1rem; padding: 1.3rem 1.5rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.guide-close { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+.guide-close:hover { border-color: var(--accent); color: var(--accent); }
+.guide-sec { display: flex; flex-direction: column; gap: 0.35rem; }
+.guide-sec h3 { font-size: 0.95rem; color: var(--accent); }
+.guide-list { padding-left: 1.2em; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.92rem; color: var(--ink-2); line-height: 1.55; }
+.guide-list strong { color: var(--ink); }
+
+.main-wrap { display: flex; flex-direction: column; gap: 1rem; height: 100%; }
+.canvas-wrap { flex: 1; min-height: 0; background: var(--surface); border-radius: 1.2rem; padding: 0.85rem 1.3rem; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--line); }
+.scene-svg { width: 100%; height: 100%; max-height: 100%; user-select: none; }
+.bottom-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; min-height: 52px; }
+.btn-group { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+
+.mode-switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); gap: 4px; flex-wrap: wrap; }
+.mode-btn { min-height: 44px; padding: 0 1.05em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.mode-btn.on { background: var(--accent); color: var(--accent-ink); }
+
+.bag-tap { cursor: pointer; transform-box: fill-box; transform-origin: center center; transition: transform 0.14s ease; }
+.bag-tap:hover { transform: scale(1.03); }
+.bag-tap:active { transform: scale(0.95); }
+.sock-pop { animation: sockPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes sockPop { from { opacity: 0; transform: translateX(-22px) scale(0.7); } to { opacity: 1; transform: none; } }
+.new-pop { animation: winPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes winPop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 720px) {
+  body { overflow: hidden; }
+  .stage { height: 100vh; height: 100dvh; gap: 0.65rem; padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); }
+  .kicker { font-size: 0.72rem; letter-spacing: 0.08em; }
+  h1 { font-size: 1.32rem; line-height: 1.28; }
+  .help-btn { width: 36px; height: 36px; }
+  .main-wrap { gap: 0.65rem; }
+  .canvas-wrap { padding: 0.4rem 0.5rem; border-radius: 0.9rem; }
+  .bottom-bar { justify-content: center; gap: 0.55rem; min-height: auto; }
+  .mode-switch { width: 100%; justify-content: center; }
+  .mode-btn { min-height: 36px; padding: 0 0.55em; font-size: 0.78rem; flex: 1 1 auto; }
+  .btn-group { width: 100%; justify-content: center; gap: 0.5rem; }
+  .btn { min-height: 40px; padding: 0.35em 1.15em; font-size: 0.88rem; }
+}
+@media (max-height: 520px) {
+  body { overflow: hidden; }
+  .stage { height: 100vh; height: 100dvh; gap: 0.45rem; padding: 8px 18px; }
+  .kicker { display: none; }
+  h1 { font-size: 1.2rem; }
+  .help-btn { width: 34px; height: 34px; }
+  .main-wrap { gap: 0.45rem; }
+  .canvas-wrap { padding: 0.35rem 0.6rem; }
+  .mode-btn { min-height: 34px; font-size: 0.78rem; }
+  .btn { min-height: 36px; font-size: 0.84rem; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="head-row">
+    <div>
+      <p class="kicker in">最不利原理 · 摸袜子（黄9 · 绿7 · 白4 · 红3 · 黑1，同色两只为一双）</p>
+      <h1 class="in" style="--i:1" id="titleText"><span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 1 双袜子？</h1>
+    </div>
+    <button class="help-btn in" style="--i:1" id="helpBtn" aria-label="教师使用说明" title="使用说明">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <main class="main-wrap">
+    <section class="canvas-wrap in" style="--i:2">
+      <svg class="scene-svg" viewBox="0 0 1040 430" id="sceneSvg" aria-label="摸袜子最不利原理互动演示画布"></svg>
+    </section>
+
+    <section class="bottom-bar in" style="--i:3">
+      <div class="mode-switch" role="group" aria-label="切换题目">
+        <button class="mode-btn on" data-q="q1">(1) 1 双</button>
+        <button class="mode-btn" data-q="q2">(2) 2 双</button>
+        <button class="mode-btn" data-q="q3">(3) 2 双同色</button>
+        <button class="mode-btn" data-q="q4">(4) 2 双不同色</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn ghost" id="undoBtn" style="display:none;">撤回 1 只</button>
+        <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="guide-mask" id="guideMask" aria-hidden="true">
+  <div class="guide-card" role="dialog" aria-label="使用说明">
+    <div class="guide-head">
+      <h3>教师使用说明 · 皮皮摸袜子</h3>
+      <button class="guide-close" id="guideClose" aria-label="关闭">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="guide-sec">
+      <h3>教学目标</h3>
+      <p class="small">掌握带<strong>“数量不足干扰项”</strong>（黑 1 只、红 3 只）的摸袜子四连问，分清“2 双 / 2 双同色 / 2 双不同色”的差异。</p>
+    </div>
+    <div class="guide-sec">
+      <h3>操作与课堂节奏</h3>
+      <ol class="guide-list">
+        <li><strong>点击左侧大袋子</strong>：始终按最不利顺序摸出 1 只袜子，每满 2 只自动圈成一双。</li>
+        <li><strong>重点对比</strong>：第 (2) 题注意第 3 只黄袜仍只有 1 双；第 (3) 题注意先把凑不够 4 只的黑 1、红 3 摸空；第 (4) 题注意把最多的黄 9 全摸空。</li>
+      </ol>
+    </div>
+    <div class="guide-sec">
+      <h3>答案速查</h3>
+      <ul class="guide-list num">
+        <li><strong>(1) 1 双</strong>：1 + 1 + 1 + 1 + 1 + 1 = 6 只</li>
+        <li><strong>(2) 2 双</strong>：3 + 1 + 1 + 1 + 1 + 1 = 8 只</li>
+        <li><strong>(3) 2 双同色</strong>：1 + 3 + 3 + 3 + 3 + 1 = 14 只</li>
+        <li><strong>(4) 2 双不同色</strong>：9 + 1 + 1 + 1 + 1 + 1 = 14 只</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+/* ========== 公共脚本：每一页完全一样，不要改 ========== */
+/* 翻页：页面在播放器里时，把翻页相关的按键交给播放器。页面里想主动翻页，调用 deck('next')。 */
+function deck(cmd, index) { if (parent !== window) parent.postMessage({ deck: cmd, index: index }, '*'); }
+addEventListener('keydown', function (e) {
+  if (parent === window || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (/^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|Escape|g|G|f|F|m|M)$/.test(e.key)) parent.postMessage({ deck: 'key', key: e.key }, '*');
+});
+/* 音效：sfx('tap') 点击，sfx('ok') 正确，sfx('no') 错误，sfx('win') 过关。播放器静音时自动不响。 */
+var deckMuted = false, deckAudio = null;
+try { deckMuted = localStorage.getItem('deck:muted') === '1'; } catch (e) {}
+addEventListener('message', function (e) { if (e.data && e.data.deck === 'mute') deckMuted = !!e.data.muted; });
+function sfx(name) {
+  if (deckMuted) return;
+  try {
+    deckAudio = deckAudio || new (window.AudioContext || window.webkitAudioContext)();
+    var notes = { tap: [[740, 0, 0.05]], ok: [[660, 0, 0.12], [990, 0.09, 0.2]], no: [[220, 0, 0.22]], win: [[523, 0, 0.25], [659, 0.09, 0.25], [784, 0.18, 0.25], [1047, 0.27, 0.5]] }[name] || [];
+    notes.forEach(function (n) {
+      var o = deckAudio.createOscillator(), g = deckAudio.createGain(), t = deckAudio.currentTime + n[1];
+      o.type = name === 'no' ? 'sine' : 'triangle'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + n[2]);
+      o.connect(g); g.connect(deckAudio.destination); o.start(t); o.stop(t + n[2] + 0.03);
+    });
+  } catch (e) {}
+}
+/* 星星：stars.save('07', 3) 记下第 7 页得了 3 颗；stars.total() 读全课累计。同一页重玩只留最高分。 */
+var stars = {
+  key: 'deck:stars:' + document.title.split('·')[0].trim(),
+  all: function () { try { return JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { return {}; } },
+  save: function (page, n) { var a = this.all(); a[page] = Math.max(a[page] || 0, n); try { localStorage.setItem(this.key, JSON.stringify(a)); } catch (e) {} },
+  total: function () { var a = this.all(), t = 0; for (var k in a) t += a[k]; return t; }
+};
+/* 动一下：fx(元素, 'shake') 答错时抖一抖，fx(元素, 'pop') 答对时弹一下 */
+function fx(el, name) { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); }
+</script>
+<script>
+/* ========== 本页脚本：内容数据写在最上面，逻辑写在下面 ========== */
+const SOCK_COLORS = [
+  { key: 'yellow', name: '黄袜', total: 9, fill: 'var(--sock-yellow)', stroke: 'var(--sock-yellow)' },
+  { key: 'green',  name: '绿袜', total: 7, fill: 'var(--sock-green)',  stroke: 'var(--sock-green)'  },
+  { key: 'white',  name: '白袜', total: 4, fill: 'var(--sock-white)',  stroke: 'var(--ink)'         },
+  { key: 'red',    name: '红袜', total: 3, fill: 'var(--sock-red)',    stroke: 'var(--sock-red)'    },
+  { key: 'black',  name: '黑袜', total: 1, fill: 'var(--sock-black)',  stroke: 'var(--sock-black)'  }
+];
+
+const DEMO_CONFIG = {
+  totalSocks: 24,
+  questions: {
+    q1: {
+      titleHtml: '<span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 1 双袜子？',
+      // 最不利：黄1 绿1 白1 红1 黑1（5只不成双）+ 1只黄 = 6只
+      sequence: ['yellow', 'green', 'white', 'red', 'black', 'yellow'],
+      formula: '1 + 1 + 1 + 1 + 1 + 1 = 6 只',
+      winColors: ['yellow']
+    },
+    q2: {
+      titleHtml: '<span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 2 双袜子？',
+      // 最不利：黄1 绿1 白1 红1 黑1 → 再出黄2(凑成1双) → 再出黄3(仍只有1双！) → 再出绿2(凑成第2双) = 8只
+      sequence: ['yellow', 'green', 'white', 'red', 'black', 'yellow', 'yellow', 'green'],
+      formula: '3 + 1 + 1 + 1 + 1 + 1 = 8 只',
+      winColors: ['yellow', 'green']
+    },
+    q3: {
+      titleHtml: '<span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 2 双同色的袜子？',
+      // 最不利：黑1(摸空) + 红3(摸空，凑不到4只) + 黄3 + 绿3 + 白3 = 13只，再 + 1只黄(满4只=2双同色) = 14只
+      sequence: [
+        'black',
+        'red', 'red', 'red',
+        'yellow', 'yellow', 'yellow',
+        'green', 'green', 'green',
+        'white', 'white', 'white',
+        'yellow'
+      ],
+      formula: '1 + 3 + 3 + 3 + 3 + 1 = 14 只',
+      winColors: ['yellow']
+    },
+    q4: {
+      titleHtml: '<span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 2 双不同色的袜子？',
+      // 最不利：把最多的黄9全摸光 + 黑1(凑不出双) + 绿1 + 白1 + 红1 = 13只，再 + 1只绿(凑出第2双不同色) = 14只
+      sequence: [
+        'yellow', 'yellow', 'yellow', 'yellow', 'yellow', 'yellow', 'yellow', 'yellow', 'yellow',
+        'black', 'green', 'white', 'red',
+        'green'
+      ],
+      formula: '9 + 1 + 1 + 1 + 1 + 1 = 14 只',
+      winColors: ['yellow', 'green']
+    }
+  }
+};
+
+let currentQ = 'q1';
+let step = 0;
+let animateNew = false;
+
+const svg = document.getElementById('sceneSvg');
+const titleText = document.getElementById('titleText');
+const undoBtn = document.getElementById('undoBtn');
+const resetBtn = document.getElementById('resetBtn');
+const modeBtns = [...document.querySelectorAll('.mode-btn')];
+
+/* 绘制一只精致内联 SVG 小袜子（中心 cx, cy） */
+function drawSock(cx, cy, colorCfg, cls) {
+  return `
+    <g class="${cls || ''}" transform="translate(${cx}, ${cy})">
+      <!-- 袜筒与袜脚 -->
+      <path d="M-8 -18 L8 -18 L8 2 C8 8 4 12 -2 15 L-11 19 C-16 21 -21 17 -19 11 C-17 6 -11 4 -8 1 Z" fill="${colorCfg.fill}" stroke="${colorCfg.stroke}" stroke-width="2" stroke-linejoin="round"/>
+      <!-- 袜口条纹 -->
+      <line x1="-7" y1="-13" x2="7" y2="-13" stroke="${colorCfg.key === 'white' ? 'var(--ink-3)' : 'var(--surface)'}" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+    </g>
+  `;
+}
+
+function render() {
+  const q = DEMO_CONFIG.questions[currentQ];
+  const drawn = q.sequence.slice(0, step);
+  const done = step >= q.sequence.length;
+  const counts = { yellow: 0, green: 0, white: 0, red: 0, black: 0 };
+  drawn.forEach(c => counts[c]++);
+  const remainTotal = DEMO_CONFIG.totalSocks - step;
+  const lastColor = step > 0 ? drawn[step - 1] : '';
+
+  titleText.innerHTML = q.titleHtml;
+  modeBtns.forEach(b => b.classList.toggle('on', b.dataset.q === currentQ));
+  undoBtn.style.display = step > 0 ? 'inline-flex' : 'none';
+  resetBtn.style.display = step > 0 ? 'inline-flex' : 'none';
+
+  let html = '';
+
+  // 1. 左侧：不透明摸袜子大袋子
+  const bagCx = 152;
+  const bagCanTap = !done;
+  html += `
+    <g id="bagNode" class="${bagCanTap ? 'bag-tap' : ''}">
+      <path d="M${bagCx - 50} 76 L${bagCx - 36} 106 L${bagCx + 36} 106 L${bagCx + 50} 76 Q${bagCx} 90 ${bagCx - 50} 76 Z" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="${bagCx - 42}" y="100" width="84" height="14" rx="7" fill="var(--accent)"/>
+      <path d="M${bagCx - 40} 114 C${bagCx - 110} 142 ${bagCx - 116} 276 ${bagCx - 80} 314 C${bagCx - 52} 340 ${bagCx + 52} 340 ${bagCx + 80} 314 C${bagCx + 116} 276 ${bagCx + 110} 142 ${bagCx + 40} 114 Z" fill="var(--surface-2)" stroke="${done ? 'var(--accent)' : 'var(--ink)'}" stroke-width="${done ? 3.2 : 2.6}"/>
+      <text x="${bagCx}" y="206" text-anchor="middle" fill="${done ? 'var(--accent)' : 'var(--ink)'}" font-size="40" font-weight="800" class="num">
+        ${done ? '达成' : '?'}
+      </text>
+      <text x="${bagCx}" y="250" text-anchor="middle" fill="var(--ink-2)" font-size="16" font-weight="700" class="num">
+        袋内剩 ${remainTotal} 只
+      </text>
+      <text x="${bagCx}" y="280" text-anchor="middle" fill="var(--ink-3)" font-size="15" font-weight="700" class="num">
+        已摸 ${step} 只
+      </text>
+    </g>
+  `;
+
+  // 2. 右侧：5 种颜色袜子展示行
+  const rowYs = [62, 126, 190, 254, 318];
+  const slotStartX = 434;
+  const slotStepX = 56;
+
+  SOCK_COLORS.forEach((col, rIdx) => {
+    const cy = rowYs[rIdx];
+    const cnt = counts[col.key];
+    const pairs = Math.floor(cnt / 2);
+    const isWinRow = done && q.winColors.includes(col.key);
+
+    // 行背景框
+    html += `
+      <rect x="312" y="${cy - 26}" width="700" height="52" rx="14" fill="${isWinRow ? 'var(--bg)' : 'var(--surface)'}" stroke="${isWinRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isWinRow ? 2.6 : 1.5}"/>
+      <!-- 颜色名称 -->
+      <text x="356" y="${cy + 6}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink)'}" font-size="16" font-weight="800">${col.name}</text>
+      <!-- 右侧计数与成双徽章 -->
+      <text x="954" y="${cy + 6}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink-2)'}" font-size="15" font-weight="800" class="num">
+        ${cnt}/${col.total}${pairs > 0 ? ` (${pairs}双)` : ''}
+      </text>
+    `;
+
+    // 成双底框（每 2 只同色袜子用一个圆角框圈在一起，直观数“双”）
+    for (let p = 0; p < pairs; p++) {
+      const xLeft = slotStartX + p * 2 * slotStepX - 24;
+      html += `<rect x="${xLeft}" y="${cy - 21}" width="${slotStepX + 46}" height="42" rx="10" fill="var(--surface-2)" stroke="${isWinRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="1.6"/>`;
+    }
+
+    // 袜子槽位（按该颜色实际总数画出对应数量的槽位，一眼看出黑只有1只、红只有3只！）
+    for (let i = 0; i < col.total; i++) {
+      const cx = slotStartX + i * slotStepX;
+      if (i < cnt) {
+        const isLatest = animateNew && col.key === lastColor && i === cnt - 1;
+        html += drawSock(cx, cy, col, isLatest ? 'sock-pop' : '');
+      } else {
+        html += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="var(--line)" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+      }
+    }
+  });
+
+  // 3. 达成后的简洁算式条
+  if (done) {
+    html += `
+      <g class="new-pop">
+        <rect x="372" y="366" width="560" height="46" rx="23" fill="var(--accent)"/>
+        <text x="652" y="396" text-anchor="middle" fill="var(--accent-ink)" font-size="21" font-weight="800" class="num">
+          至少摸出：${q.formula}
+        </text>
+      </g>
+    `;
+  }
+
+  svg.innerHTML = html;
+  animateNew = false;
+
+  const bagEl = document.getElementById('bagNode');
+  if (bagEl && bagCanTap) {
+    bagEl.addEventListener('click', () => {
+      step++;
+      animateNew = true;
+      sfx(step >= q.sequence.length ? 'win' : 'tap');
+      render();
+    });
+  }
+}
+
+modeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const nextQ = btn.dataset.q;
+    if (nextQ === currentQ) return;
+    currentQ = nextQ;
+    step = 0;
+    animateNew = false;
+    sfx('tap');
+    render();
+  });
+});
+
+undoBtn.addEventListener('click', () => {
+  if (step <= 0) return;
+  step--;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
+
+resetBtn.addEventListener('click', () => {
+  step = 0;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
+
+const helpBtn = document.getElementById('helpBtn');
+const guideMask = document.getElementById('guideMask');
+const guideClose = document.getElementById('guideClose');
+function toggleGuide(open) {
+  guideMask.classList.toggle('open', open);
+  guideMask.setAttribute('aria-hidden', open ? 'false' : 'true');
+}
+helpBtn.addEventListener('click', () => { sfx('tap'); toggleGuide(true); });
+guideClose.addEventListener('click', () => { sfx('tap'); toggleGuide(false); });
+guideMask.addEventListener('click', e => { if (e.target === guideMask) toggleGuide(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && guideMask.classList.contains('open')) toggleGuide(false); });
+
+render();
+</script>
+</body>
+</html>

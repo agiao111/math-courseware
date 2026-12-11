@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>最不利原理 · 锁与钥匙配对</title>
+<style>
+/* ========== 一、配色：蓝图里选定的那一组，整套课件每一页完全一样 ========== */
+:root {
+  --bg: #000000;                      /* 底色 */
+  --surface: #131313;                 /* 卡片、面板 */
+  --surface-2: #222222;               /* 凹槽、轨道、未选中的底 */
+  --ink: #FFFFFF;                     /* 主文字 */
+  --ink-2: #B9B9B9;                   /* 次要文字 */
+  --ink-3: #7C7C7C;                   /* 说明文字 */
+  --line: rgba(255, 255, 255, 0.14);  /* 描边、分隔线 */
+  --accent: #FFD23F;                  /* 唯一的强调色 */
+  --accent-ink: #1A1400;              /* 强调色上面的文字 */
+}
+/* ========== 二、骨架和部件：每一页完全一样，不要改 ========== */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: clamp(16px, calc(min(1vw, 1.78vh) * 1.12), 34px); }   /* 1rem 跟着屏幕等比缩放，1080p 下约 21px。尺寸都用 rem 写 */
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-size: 1rem; line-height: 1.7; overflow: hidden;
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+h1 { font-size: 3rem; line-height: 1.15; font-weight: 800; text-wrap: balance; }
+h2 { font-size: 2rem; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+h3 { font-size: 1.3rem; line-height: 1.3; font-weight: 700; }
+button { font: inherit; color: inherit; }
+svg { display: block; max-width: 100%; }
+/* 舞台：占满整屏。内容区 main 吃掉标题以下的全部空间 */
+.stage { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 1.2rem;
+  padding: clamp(20px, 4.5vh, 64px) clamp(20px, 5vw, 110px) clamp(16px, 3vh, 44px); }
+.stage > main { flex: 1; min-height: 0; }
+.kicker { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); }
+.lead { font-size: 1.25rem; color: var(--ink-2); max-width: 30em; }
+.small { font-size: max(0.8rem, 14px); color: var(--ink-3); }
+.num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.hl { color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 52px; padding: 0.5em 1.6em;
+  border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer;
+  transition: transform 0.12s, filter 0.15s, opacity 0.15s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: scale(0.97); }
+.btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.card { background: var(--surface); border-radius: 1rem; padding: 1.4rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.8em; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-2); font-size: max(0.8rem, 14px); font-weight: 600; white-space: nowrap; }
+/* 反馈区：固定放在页面里的一行，不用弹窗。对 = 强调色加对勾；错 = 文字说明加抖动，不用红色 */
+.note { min-height: 3.4em; color: var(--ink-2); }
+.note.good { color: var(--accent); }
+.note.bad { color: var(--ink); }
+.shake { animation: shake 0.32s linear; }
+.pop { animation: pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@keyframes pop { 50% { transform: scale(1.14); } }
+/* 入场：给元素加 class="in"，再用 style="--i:1" 排先后 */
+.in { animation: in 0.56s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 80ms + 100ms); }
+@keyframes in { from { opacity: 0; transform: translateY(1.2rem); } }
+/* 小屏：改成可以上下滚动的单列 */
+@media (max-width: 720px) {
+  body { overflow: auto; }
+  .stage { height: auto; min-height: 100dvh; }
+  h1 { font-size: 2.2rem; } h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+/* ========== 三、本页样式：只有这一段每页不同 ========== */
+.head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8rem; }
+.help-btn { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-3); display: grid; place-items: center; cursor: pointer; transition: border-color 0.15s, color 0.15s, transform 0.12s; }
+.help-btn:hover { border-color: var(--accent); color: var(--accent); }
+.help-btn:active { transform: scale(0.92); }
+.guide-mask { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.guide-mask.open { opacity: 1; pointer-events: auto; }
+.guide-card { width: min(32rem, 100%); max-height: 86dvh; overflow-y: auto; background: var(--surface); border: 1.5px solid var(--line); border-radius: 1.1rem; padding: 1.3rem 1.5rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.guide-close { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+.guide-close:hover { border-color: var(--accent); color: var(--accent); }
+.guide-sec { display: flex; flex-direction: column; gap: 0.35rem; }
+.guide-sec h3 { font-size: 0.95rem; color: var(--accent); }
+.guide-list { padding-left: 1.2em; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.92rem; color: var(--ink-2); line-height: 1.55; }
+.guide-list strong { color: var(--ink); }
+
+.main-wrap { display: flex; flex-direction: column; gap: 1rem; height: 100%; }
+.canvas-wrap { flex: 1; min-height: 0; background: var(--surface); border-radius: 1.2rem; padding: 0.9rem 1.4rem; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); }
+.scene-svg { width: 100%; height: 100%; max-height: 100%; user-select: none; }
+.bottom-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; min-height: 52px; }
+
+.mode-switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); gap: 4px; flex-wrap: wrap; }
+.mode-btn { min-height: 44px; padding: 0 1.2em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.mode-btn.on { background: var(--accent); color: var(--accent-ink); }
+
+.tap-target { cursor: pointer; transition: opacity 0.2s ease, transform 0.15s ease; }
+.tap-target:hover { opacity: 0.88; }
+.new-pop { animation: nodePop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes nodePop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: none; } }
+
+/* 手机竖屏一屏完整适配 */
+@media (max-width: 720px) {
+  body { overflow: hidden; }
+  .stage { height: 100vh; height: 100dvh; gap: 0.65rem; padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); }
+  .kicker { font-size: 0.72rem; letter-spacing: 0.08em; }
+  h1 { font-size: 1.32rem; line-height: 1.28; }
+  .help-btn { width: 36px; height: 36px; }
+  .main-wrap { gap: 0.65rem; }
+  .canvas-wrap { padding: 0.4rem 0.5rem; border-radius: 0.9rem; }
+  .bottom-bar { justify-content: center; gap: 0.55rem; min-height: auto; }
+  .mode-switch { width: 100%; justify-content: center; }
+  .mode-btn { min-height: 38px; padding: 0 0.8em; font-size: 0.82rem; flex: 1 1 auto; }
+  .btn { min-height: 40px; padding: 0.35em 1.2em; font-size: 0.88rem; }
+}
+/* 手机横屏矮屏一屏完整适配 */
+@media (max-height: 520px) {
+  body { overflow: hidden; }
+  .stage { height: 100vh; height: 100dvh; gap: 0.45rem; padding: 8px 18px; }
+  .kicker { display: none; }
+  h1 { font-size: 1.2rem; }
+  .help-btn { width: 34px; height: 34px; }
+  .main-wrap { gap: 0.45rem; }
+  .canvas-wrap { padding: 0.35rem 0.6rem; }
+  .mode-btn { min-height: 34px; font-size: 0.8rem; }
+  .btn { min-height: 36px; font-size: 0.84rem; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="head-row">
+    <div>
+      <p class="kicker in">最不利原理 · 锁与钥匙配对</p>
+      <h1 class="in" style="--i:1" id="titleText">3 把钥匙 2 把锁，<span class="hl">至少</span>试几次能<span class="hl">保证</span><span class="hl">一一对应</span>？</h1>
+    </div>
+    <button class="help-btn in" style="--i:1" id="helpBtn" aria-label="教师使用说明" title="使用说明">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <main class="main-wrap">
+    <section class="canvas-wrap in" style="--i:2">
+      <svg class="scene-svg" viewBox="0 0 1040 430" id="sceneSvg" aria-label="锁与钥匙配对最不利原理演示图"></svg>
+    </section>
+
+    <section class="bottom-bar in" style="--i:3">
+      <div class="mode-switch" role="group" aria-label="切换题目">
+        <button class="mode-btn on" id="btnMatch">3 钥匙 2 锁 · 一一对应</button>
+        <button class="mode-btn" id="btnOpen">5 钥匙 3 锁 · 全部打开</button>
+      </div>
+      <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
+    </section>
+  </main>
+</div>
+
+<!-- 教师使用说明弹窗（平时隐藏，点击右上角问号打开） -->
+<div class="guide-mask" id="guideMask" aria-hidden="true">
+  <div class="guide-card" role="dialog" aria-label="使用说明">
+    <div class="guide-head">
+      <h3>教师使用说明 · 锁与钥匙配对</h3>
+      <button class="guide-close" id="guideClose" aria-label="关闭">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="guide-sec">
+      <h3>教学目标</h3>
+      <p class="small">对比理解最不利原理中<strong>“一一对应”</strong>与<strong>“全部打开”</strong>的区别：前者剩最后一把钥匙时可直接推理配对（不计次），后者必须亲手拧开（计 1 次）。</p>
+    </div>
+    <div class="guide-sec">
+      <h3>操作与课堂节奏</h3>
+      <ol class="guide-list">
+        <li><strong>试开操作</strong>：先点一把钥匙，再点一把挂锁即可试开（全程默认最倒霉判定）。</li>
+        <li><strong>留白提问（一一对应）</strong>：当某把锁只剩最后 1 把未试钥匙时，画面会停住不自动连线；引导学生推理后，亲手点连该钥匙与锁，弹出<strong>“不用试”</strong>且次数 +0。</li>
+        <li><strong>对比切换（全部打开）</strong>：点左下角切到第 2 题，最后 1 把钥匙必须亲手点开才弹起锁梁，且次数 +1。</li>
+      </ol>
+    </div>
+    <div class="guide-sec">
+      <h3>答案速查</h3>
+      <ul class="guide-list num">
+        <li><strong>3 钥匙 2 锁 · 一一对应</strong>：2 + 1 = 3 次</li>
+        <li><strong>5 钥匙 3 锁 · 全部打开</strong>：5 + 4 + 3 = 12 次</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+/* ========== 公共脚本：每一页完全一样，不要改 ========== */
+/* 翻页：页面在播放器里时，把翻页相关的按键交给播放器。页面里想主动翻页，调用 deck('next')。 */
+function deck(cmd, index) { if (parent !== window) parent.postMessage({ deck: cmd, index: index }, '*'); }
+addEventListener('keydown', function (e) {
+  if (parent === window || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (/^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|Escape|g|G|f|F|m|M)$/.test(e.key)) parent.postMessage({ deck: 'key', key: e.key }, '*');
+});
+/* 音效：sfx('tap') 点击，sfx('ok') 正确，sfx('no') 错误，sfx('win') 过关。播放器静音时自动不响。 */
+var deckMuted = false, deckAudio = null;
+try { deckMuted = localStorage.getItem('deck:muted') === '1'; } catch (e) {}
+addEventListener('message', function (e) { if (e.data && e.data.deck === 'mute') deckMuted = !!e.data.muted; });
+function sfx(name) {
+  if (deckMuted) return;
+  try {
+    deckAudio = deckAudio || new (window.AudioContext || window.webkitAudioContext)();
+    var notes = { tap: [[740, 0, 0.05]], ok: [[660, 0, 0.12], [990, 0.09, 0.2]], no: [[220, 0, 0.22]], win: [[523, 0, 0.25], [659, 0.09, 0.25], [784, 0.18, 0.25], [1047, 0.27, 0.5]] }[name] || [];
+    notes.forEach(function (n) {
+      var o = deckAudio.createOscillator(), g = deckAudio.createGain(), t = deckAudio.currentTime + n[1];
+      o.type = name === 'no' ? 'sine' : 'triangle'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + n[2]);
+      o.connect(g); g.connect(deckAudio.destination); o.start(t); o.stop(t + n[2] + 0.03);
+    });
+  } catch (e) {}
+}
+/* 星星：stars.save('07', 3) 记下第 7 页得了 3 颗；stars.total() 读全课累计。同一页重玩只留最高分。 */
+var stars = {
+  key: 'deck:stars:' + document.title.split('·')[0].trim(),
+  all: function () { try { return JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { return {}; } },
+  save: function (page, n) { var a = this.all(); a[page] = Math.max(a[page] || 0, n); try { localStorage.setItem(this.key, JSON.stringify(a)); } catch (e) {} },
+  total: function () { var a = this.all(), t = 0; for (var k in a) t += a[k]; return t; }
+};
+/* 动一下：fx(元素, 'shake') 答错时抖一抖，fx(元素, 'pop') 答对时弹一下 */
+function fx(el, name) { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); }
+</script>
+<script>
+/* ========== 本页脚本：内容数据写在最上面，逻辑写在下面 ========== */
+const DEMO_CONFIG = {
+  // 两道对比题目配置
+  match: {
+    keys: 3,
+    locks: 2,
+    needOpen: false, // 一一对应：剩最后 1 把未试钥匙时自动配对，无需再试
+    titleHtml: '3 把钥匙 2 把锁，<span class="hl">至少</span>试几次能<span class="hl">保证</span><span class="hl">一一对应</span>？'
+  },
+  open: {
+    keys: 5,
+    locks: 3,
+    needOpen: true,  // 全部打开：必须把最后 1 把钥匙亲手插进去拧开
+    titleHtml: '5 把钥匙 3 把锁，<span class="hl">至少</span>试几次能<span class="hl">保证</span>全部<span class="hl">打开</span>？'
+  }
+};
+
+let sceneKey = 'match';   // 'match' | 'open'
+let selectedKey = -1;     // 当前选中的钥匙编号
+let totalTries = 0;
+let locks = [];           // { id, tries, failedKeys: Set, matchedKey: -1, opened: false }
+let keyMatchedTo = [];    // 每把钥匙已配对到哪把锁（-1 表示尚未配对）
+let shakeLockId = -1;
+let popLockId = -1;
+
+const svg = document.getElementById('sceneSvg');
+const titleText = document.getElementById('titleText');
+const btnMatch = document.getElementById('btnMatch');
+const btnOpen = document.getElementById('btnOpen');
+const resetBtn = document.getElementById('resetBtn');
+
+function initScene(key) {
+  sceneKey = key;
+  const cfg = DEMO_CONFIG[sceneKey];
+  selectedKey = -1;
+  totalTries = 0;
+  shakeLockId = -1;
+  popLockId = -1;
+  keyMatchedTo = Array(cfg.keys).fill(-1);
+  locks = Array.from({ length: cfg.locks }, (_, i) => ({
+    id: i,
+    tries: 0,
+    failedKeys: new Set(),
+    matchedKey: -1,
+    opened: false
+  }));
+  titleText.innerHTML = cfg.titleHtml;
+  btnMatch.classList.toggle('on', sceneKey === 'match');
+  btnOpen.classList.toggle('on', sceneKey === 'open');
+  render();
+}
+
+/* 绘制一把精致内联 SVG 钥匙 */
+function drawKeySvg(cx, cy, idx, isSelected, isMatched, failedLockIds) {
+  const stroke = isSelected || isMatched ? 'var(--accent)' : 'var(--ink)';
+  const fillRing = isSelected || isMatched ? 'var(--accent)' : 'var(--surface-2)';
+  const numColor = isSelected || isMatched ? 'var(--accent-ink)' : 'var(--ink)';
+  const opacity = isMatched ? 0.92 : 1;
+
+  // 失败小标（显示这把钥匙试过哪几把锁打不开，如 ×1）
+  const failStr = failedLockIds.length > 0 && !isMatched
+    ? failedLockIds.map(id => `×${id + 1}锁`).join(' ')
+    : '';
+
+  return `
+    <g class="key-node ${isMatched ? '' : 'tap-target'}" data-key="${idx}" opacity="${opacity}">
+      <!-- 触控热区 -->
+      <rect x="${cx - 48}" y="${cy - 44}" width="96" height="128" fill="transparent"/>
+      <!-- 选中外框 -->
+      ${isSelected ? `<rect x="${cx - 42}" y="${cy - 38}" width="84" height="114" rx="16" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="6 4"/>` : ''}
+      <!-- 钥匙圆柄 -->
+      <circle cx="${cx}" cy="${cy - 8}" r="22" fill="${fillRing}" stroke="${stroke}" stroke-width="3"/>
+      <text x="${cx}" y="${cy - 1}" text-anchor="middle" fill="${numColor}" font-size="18" font-weight="800" class="num">${idx + 1}</text>
+      <!-- 钥匙杆与齿 -->
+      <line x1="${cx}" y1="${cy + 14}" x2="${cx}" y2="${cy + 62}" stroke="${stroke}" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="${cx}" y1="${cy + 42}" x2="${cx + 13}" y2="${cy + 42}" stroke="${stroke}" stroke-width="4" stroke-linecap="round"/>
+      <line x1="${cx}" y1="${cy + 56}" x2="${cx + 16}" y2="${cy + 56}" stroke="${stroke}" stroke-width="4" stroke-linecap="round"/>
+      <!-- 失败标记 -->
+      ${failStr ? `<text x="${cx}" y="${cy + 84}" text-anchor="middle" fill="var(--ink-3)" font-size="13" font-weight="600" class="num">${failStr}</text>` : ''}
+    </g>
+  `;
+}
+
+/* 绘制一把挂锁（闭合 / 打开两种形态） */
+function drawLockSvg(cx, cy, lock, canClick) {
+  const isDone = lock.matchedKey !== -1;
+  const isOpen = lock.opened;
+  const bodyFill = isDone ? 'var(--accent)' : 'var(--surface-2)';
+  const bodyStroke = isDone ? 'var(--accent)' : (canClick ? 'var(--ink-2)' : 'var(--line)');
+  const textFill = isDone ? 'var(--accent-ink)' : 'var(--ink)';
+  const shackleStroke = isDone ? 'var(--accent)' : 'var(--ink-2)';
+
+  // 锁梁：闭合在正上方，打开时向上抬起并向右旋开
+  const shacklePath = isOpen
+    ? `M${cx - 22} ${cy - 10} L${cx - 22} ${cy - 44} A22 22 0 0 1 ${cx + 22} ${cy - 44} L${cx + 22} ${cy - 28}`
+    : `M${cx - 22} ${cy} L${cx - 22} ${cy - 26} A22 22 0 0 1 ${cx + 22} ${cy - 26} L${cx + 22} ${cy}`;
+
+  return `
+    <g id="lock_${lock.id}" class="lock-node ${canClick && !isDone ? 'tap-target' : ''}" data-lock="${lock.id}">
+      <rect x="${cx - 60}" y="${cy - 54}" width="120" height="156" fill="transparent"/>
+      <!-- U 形锁梁 -->
+      <path d="${shacklePath}" fill="none" stroke="${shackleStroke}" stroke-width="6.5" stroke-linecap="round"/>
+      <!-- 锁身 -->
+      <rect x="${cx - 42}" y="${cy - 4}" width="84" height="68" rx="14" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="2.5"/>
+      <!-- 锁孔图标 + 编号 -->
+      <circle cx="${cx}" cy="${cy + 22}" r="7" fill="${isDone ? 'var(--accent-ink)' : 'var(--ink-3)'}"/>
+      <rect x="${cx - 3}" y="${cy + 25}" width="6" height="16" rx="3" fill="${isDone ? 'var(--accent-ink)' : 'var(--ink-3)'}"/>
+      <!-- 锁的名称与已试次数 -->
+      <text x="${cx}" y="${cy + 88}" text-anchor="middle" fill="${isDone ? 'var(--accent)' : 'var(--ink)'}" font-size="17" font-weight="800">
+        ${lock.id + 1} 号锁${isOpen ? '（已开）' : (isDone ? '（已配对）' : '')}
+      </text>
+      <text x="${cx}" y="${cy + 112}" text-anchor="middle" fill="var(--ink-2)" font-size="15" font-weight="700" class="num">
+        已试 ${lock.tries} 次
+      </text>
+    </g>
+  `;
+}
+
+function render() {
+  const cfg = DEMO_CONFIG[sceneKey];
+  const allDone = locks.every(l => l.matchedKey !== -1);
+
+  resetBtn.style.display = totalTries > 0 || selectedKey !== -1 ? 'inline-flex' : 'none';
+
+  // 均匀排布上排钥匙与下排挂锁
+  const keyStartX = cfg.keys === 3 ? 280 : 160;
+  const keyStepX = cfg.keys === 3 ? 240 : 180;
+  const keyY = 92;
+
+  const lockStartX = cfg.locks === 2 ? 360 : 240;
+  const lockStepX = cfg.locks === 2 ? 320 : 280;
+  const lockY = 264;
+
+  let html = '';
+
+  // 右上角极简总试开次数牌
+  html += `
+    <g>
+      <rect x="872" y="14" width="144" height="64" rx="16" fill="var(--bg)" stroke="${allDone ? 'var(--accent)' : 'var(--line)'}" stroke-width="${allDone ? 2 : 1.5}"/>
+      <text x="944" y="38" text-anchor="middle" fill="var(--ink-3)" font-size="13" font-weight="700">累计试开</text>
+      <text x="944" y="66" text-anchor="middle" fill="${allDone ? 'var(--accent)' : 'var(--ink)'}" font-size="24" font-weight="800" class="num">${totalTries} 次</text>
+    </g>
+  `;
+
+  // 绘制配对连线（在钥匙与锁下方）
+  locks.forEach(lock => {
+    if (lock.matchedKey === -1) return;
+    const kx = keyStartX + lock.matchedKey * keyStepX;
+    const lx = lockStartX + lock.id * lockStepX;
+    html += `
+      <path d="M${kx} ${keyY + 66} C${kx} ${(keyY + lockY) / 2 + 10} ${lx} ${(keyY + lockY) / 2 - 10} ${lx} ${lockY - 34}" fill="none" stroke="var(--accent)" stroke-width="2.8" stroke-dasharray="${lock.opened ? 'none' : '6 4'}"/>
+    `;
+  });
+
+  // 绘制上排钥匙
+  for (let i = 0; i < cfg.keys; i++) {
+    const cx = keyStartX + i * keyStepX;
+    const isMatched = keyMatchedTo[i] !== -1;
+    const failedLockIds = locks.filter(l => l.failedKeys.has(i)).map(l => l.id);
+    html += drawKeySvg(cx, keyY, i, selectedKey === i, isMatched, failedLockIds);
+  }
+
+  // 绘制下排挂锁
+  locks.forEach(lock => {
+    const cx = lockStartX + lock.id * lockStepX;
+    html += drawLockSvg(cx, lockY, lock, selectedKey !== -1);
+  });
+
+  // 最顶层绘制“不用试”标签（悬空在每把锁上方，绝不被锁或连线遮挡）
+  locks.forEach(lock => {
+    if (lock.matchedKey === -1 || lock.opened) return;
+    const lx = lockStartX + lock.id * lockStepX;
+    const badgeY = lockY - 64;
+    html += `
+      <g class="new-pop">
+        <rect x="${lx - 34}" y="${badgeY - 13}" width="68" height="26" rx="13" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="${lx}" y="${badgeY + 5}" text-anchor="middle" fill="var(--accent)" font-size="13" font-weight="800">不用试</text>
+      </g>
+    `;
+  });
+
+  // 全部完成后的简洁总结算式条
+  if (allDone) {
+    const parts = locks.map(l => l.tries).join(' + ');
+    html += `
+      <g class="new-pop">
+        <rect x="290" y="384" width="460" height="40" rx="20" fill="var(--accent)"/>
+        <text x="520" y="410" text-anchor="middle" fill="var(--accent-ink)" font-size="19" font-weight="800" class="num">
+          共试了：${parts} = ${totalTries} 次
+        </text>
+      </g>
+    `;
+  }
+
+  svg.innerHTML = html;
+
+  if (shakeLockId !== -1) {
+    const el = document.getElementById('lock_' + shakeLockId);
+    if (el) fx(el, 'shake');
+    shakeLockId = -1;
+  }
+  if (popLockId !== -1) {
+    const el = document.getElementById('lock_' + popLockId);
+    if (el) fx(el, 'pop');
+    popLockId = -1;
+  }
+
+  // 绑定钥匙点击
+  svg.querySelectorAll('.key-node.tap-target').forEach(el => {
+    el.addEventListener('click', () => {
+      const k = Number(el.dataset.key);
+      selectedKey = selectedKey === k ? -1 : k;
+      sfx('tap');
+      render();
+    });
+  });
+
+  // 绑定挂锁点击（试开）
+  svg.querySelectorAll('.lock-node.tap-target').forEach(el => {
+    el.addEventListener('click', () => {
+      if (selectedKey === -1) return;
+      const lid = Number(el.dataset.lock);
+      tryKeyOnLock(selectedKey, lid);
+    });
+  });
+}
+
+function tryKeyOnLock(k, lid) {
+  const cfg = DEMO_CONFIG[sceneKey];
+  const lock = locks[lid];
+  if (lock.matchedKey !== -1 || keyMatchedTo[k] !== -1) return;
+
+  // 已经在这把锁上试过打不开的钥匙，不重复计次
+  if (lock.failedKeys.has(k)) {
+    sfx('no');
+    shakeLockId = lid;
+    render();
+    return;
+  }
+
+  // 计算当前未配对可用钥匙里，还没试过这把锁的钥匙列表
+  const availKeys = [];
+  for (let i = 0; i < cfg.keys; i++) {
+    if (keyMatchedTo[i] === -1 && !lock.failedKeys.has(i)) availKeys.push(i);
+  }
+
+  if (cfg.needOpen) {
+    // 全部打开模式：每一次都计次，直到试到最后 1 把未试钥匙才咔哒打开！
+    totalTries++;
+    lock.tries++;
+    if (availKeys.length <= 1) {
+      lock.matchedKey = k;
+      lock.opened = true;
+      keyMatchedTo[k] = lid;
+      selectedKey = -1;
+      popLockId = lid;
+      const allDone = locks.every(l => l.matchedKey !== -1);
+      sfx(allDone ? 'win' : 'ok');
+    } else {
+      lock.failedKeys.add(k);
+      selectedKey = -1;
+      shakeLockId = lid;
+      sfx('no');
+    }
+  } else {
+    // 一一对应模式：前面试开均判失败并停下留白；只剩最后 1 把未试钥匙时，由老师亲手点连确认配对且不计次数！
+    if (availKeys.length <= 1) {
+      lock.matchedKey = k;
+      keyMatchedTo[k] = lid;
+      selectedKey = -1;
+      popLockId = lid;
+      const allDone = locks.every(l => l.matchedKey !== -1);
+      sfx(allDone ? 'win' : 'ok');
+    } else {
+      totalTries++;
+      lock.tries++;
+      lock.failedKeys.add(k);
+      selectedKey = -1;
+      shakeLockId = lid;
+      sfx('no');
+    }
+  }
+
+  render();
+}
+
+btnMatch.addEventListener('click', () => {
+  if (sceneKey === 'match') return;
+  sfx('tap');
+  initScene('match');
+});
+
+btnOpen.addEventListener('click', () => {
+  if (sceneKey === 'open') return;
+  sfx('tap');
+  initScene('open');
+});
+
+resetBtn.addEventListener('click', () => {
+  sfx('tap');
+  initScene(sceneKey);
+});
+
+const helpBtn = document.getElementById('helpBtn');
+const guideMask = document.getElementById('guideMask');
+const guideClose = document.getElementById('guideClose');
+function toggleGuide(open) {
+  guideMask.classList.toggle('open', open);
+  guideMask.setAttribute('aria-hidden', open ? 'false' : 'true');
+}
+helpBtn.addEventListener('click', () => { sfx('tap'); toggleGuide(true); });
+guideClose.addEventListener('click', () => { sfx('tap'); toggleGuide(false); });
+guideMask.addEventListener('click', e => { if (e.target === guideMask) toggleGuide(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && guideMask.classList.contains('open')) toggleGuide(false); });
+
+initScene('match');
+</script>
+</body>
+</html>

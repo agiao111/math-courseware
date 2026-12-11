@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>等差数列 · 高斯求和</title>
+<style>
+/* ========== 一、配色：蓝图里选定的那一组，整套课件每一页完全一样 ========== */
+:root {
+  --bg: #F2F4F6;                      /* 底色 */
+  --surface: #FFFFFF;                 /* 卡片、面板 */
+  --surface-2: #E4E8EC;               /* 凹槽、轨道、未选中的底 */
+  --ink: #14171C;                     /* 主文字 */
+  --ink-2: #4D5560;                   /* 次要文字 */
+  --ink-3: #68717D;                   /* 说明文字 */
+  --line: rgba(20, 23, 28, 0.12);     /* 描边、分隔线 */
+  --accent: #2F5BEA;                  /* 唯一的强调色 */
+  --accent-ink: #FFFFFF;              /* 强调色上面的文字 */
+}
+/* ========== 二、骨架和部件：每一页完全一样，不要改 ========== */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: clamp(16px, calc(min(1vw, 1.78vh) * 1.12), 34px); }   /* 1rem 跟着屏幕等比缩放，1080p 下约 21px。尺寸都用 rem 写 */
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-size: 1rem; line-height: 1.7; overflow: hidden;
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+h1 { font-size: 3rem; line-height: 1.15; font-weight: 800; text-wrap: balance; }
+h2 { font-size: 2rem; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+h3 { font-size: 1.3rem; line-height: 1.3; font-weight: 700; }
+button { font: inherit; color: inherit; }
+svg { display: block; max-width: 100%; }
+/* 舞台：占满整屏。内容区 main 吃掉标题以下的全部空间 */
+.stage { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 1.2rem;
+  padding: clamp(20px, 4.5vh, 64px) clamp(20px, 5vw, 110px) clamp(16px, 3vh, 44px); }
+.stage > main { flex: 1; min-height: 0; }
+.kicker { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); }
+.lead { font-size: 1.25rem; color: var(--ink-2); max-width: 30em; }
+.small { font-size: max(0.8rem, 14px); color: var(--ink-3); }
+.num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.hl { color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 52px; padding: 0.5em 1.6em;
+  border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer;
+  transition: transform 0.12s, filter 0.15s, opacity 0.15s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: scale(0.97); }
+.btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.card { background: var(--surface); border-radius: 1rem; padding: 1.4rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.8em; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-2); font-size: max(0.8rem, 14px); font-weight: 600; white-space: nowrap; }
+/* 反馈区：固定放在页面里的一行，不用弹窗。对 = 强调色加对勾；错 = 文字说明加抖动，不用红色 */
+.note { min-height: 3.4em; color: var(--ink-2); }
+.note.good { color: var(--accent); }
+.note.bad { color: var(--ink); }
+.shake { animation: shake 0.32s linear; }
+.pop { animation: pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@keyframes pop { 50% { transform: scale(1.14); } }
+/* 入场：给元素加 class="in"，再用 style="--i:1" 排先后 */
+.in { animation: in 0.56s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 80ms + 100ms); }
+@keyframes in { from { opacity: 0; transform: translateY(1.2rem); } }
+/* 小屏：改成可以上下滚动的单列 */
+@media (max-width: 720px) {
+  body { overflow: auto; }
+  .stage { height: auto; min-height: 100dvh; }
+  h1 { font-size: 2.2rem; } h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+/* ========== 三、本页样式：只有这一段每页不同 ========== */
+.simple-main { display: flex; flex-direction: column; gap: 1rem; height: 100%; }
+.canvas-wrap { flex: 1; min-height: 0; background: var(--surface); border-radius: 1.2rem; padding: 0.8rem 1.4rem; display: flex; align-items: center; justify-content: center; }
+.scene-svg { width: 100%; height: 100%; max-height: 100%; user-select: none; }
+.bottom-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; min-height: 52px; }
+.btn-group { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+
+/* 练习输入区 */
+.quiz-controls { display: none; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.quiz-controls.show { display: flex; }
+.ans-input { width: 6.4rem; height: 52px; border-radius: 0.8rem; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.4rem; font-weight: 800; text-align: center; outline: none; transition: border-color 0.15s; }
+.ans-input:focus { border-color: var(--accent); }
+.quiz-note { min-height: 1.8em; font-size: 1.05rem; font-weight: 600; color: var(--ink-2); }
+.quiz-note.good { color: var(--accent); }
+.quiz-note.bad { color: var(--ink); }
+
+.tap-target { cursor: pointer; transition: opacity 0.2s ease; }
+.tap-target:hover { opacity: 0.86; }
+.fade-row { transition: opacity 0.35s ease; }
+.new-pop { animation: nodePop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes nodePop { from { opacity: 0; transform: translateY(10px) scale(0.9); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 720px) { .bottom-bar { flex-direction: column; align-items: flex-start; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <header>
+    <p class="kicker in" id="kickerText">等差数列 · 高斯求和</p>
+    <h1 class="in" style="--i:1" id="titleText">全队加起来，一共是<span class="hl">多少</span>？</h1>
+  </header>
+
+  <main class="simple-main">
+    <section class="canvas-wrap in" style="--i:2">
+      <svg class="scene-svg" viewBox="0 0 1040 430" id="sceneSvg" aria-label="高斯求和人物队列演示图"></svg>
+    </section>
+
+    <section class="bottom-bar in" style="--i:3">
+      <!-- 演示模式控制：仅在全部分组求值完毕后出现“计算两队总数” -->
+      <div class="btn-group" id="demoControls">
+        <button class="btn" id="calcDoubleBtn" style="display:none;">计算两队总数</button>
+        <button class="btn ghost" id="resetBtn" style="display:none;">重新演示</button>
+      </div>
+
+      <!-- 练习模式控制 -->
+      <div class="quiz-controls" id="quizControls">
+        <input type="number" class="ans-input num" id="ansInput" inputmode="numeric" placeholder="?">
+        <button class="btn" id="checkBtn">核对答案</button>
+        <button class="btn ghost" id="newQuizBtn">换一题</button>
+        <span class="quiz-note" id="quizNote"></span>
+      </div>
+
+      <!-- 模式切换按钮 -->
+      <div class="btn-group">
+        <button class="btn ghost" id="toggleModeBtn">出题练一练</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+/* ========== 公共脚本：每一页完全一样，不要改 ========== */
+/* 翻页：页面在播放器里时，把翻页相关的按键交给播放器。页面里想主动翻页，调用 deck('next')。 */
+function deck(cmd, index) { if (parent !== window) parent.postMessage({ deck: cmd, index: index }, '*'); }
+addEventListener('keydown', function (e) {
+  if (parent === window || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (/^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|Escape|g|G|f|F|m|M)$/.test(e.key)) parent.postMessage({ deck: 'key', key: e.key }, '*');
+});
+/* 音效：sfx('tap') 点击，sfx('ok') 正确，sfx('no') 错误，sfx('win') 过关。播放器静音时自动不响。 */
+var deckMuted = false, deckAudio = null;
+try { deckMuted = localStorage.getItem('deck:muted') === '1'; } catch (e) {}
+addEventListener('message', function (e) { if (e.data && e.data.deck === 'mute') deckMuted = !!e.data.muted; });
+function sfx(name) {
+  if (deckMuted) return;
+  try {
+    deckAudio = deckAudio || new (window.AudioContext || window.webkitAudioContext)();
+    var notes = { tap: [[740, 0, 0.05]], ok: [[660, 0, 0.12], [990, 0.09, 0.2]], no: [[220, 0, 0.22]], win: [[523, 0, 0.25], [659, 0.09, 0.25], [784, 0.18, 0.25], [1047, 0.27, 0.5]] }[name] || [];
+    notes.forEach(function (n) {
+      var o = deckAudio.createOscillator(), g = deckAudio.createGain(), t = deckAudio.currentTime + n[1];
+      o.type = name === 'no' ? 'sine' : 'triangle'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + n[2]);
+      o.connect(g); g.connect(deckAudio.destination); o.start(t); o.stop(t + n[2] + 0.03);
+    });
+  } catch (e) {}
+}
+/* 星星：stars.save('07', 3) 记下第 7 页得了 3 颗；stars.total() 读全课累计。同一页重玩只留最高分。 */
+var stars = {
+  key: 'deck:stars:' + document.title.split('·')[0].trim(),
+  all: function () { try { return JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { return {}; } },
+  save: function (page, n) { var a = this.all(); a[page] = Math.max(a[page] || 0, n); try { localStorage.setItem(this.key, JSON.stringify(a)); } catch (e) {} },
+  total: function () { var a = this.all(), t = 0; for (var k in a) t += a[k]; return t; }
+};
+/* 动一下：fx(元素, 'shake') 答错时抖一抖，fx(元素, 'pop') 答对时弹一下 */
+function fx(el, name) { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); }
+</script>
+<script>
+/* ========== 本页脚本：内容数据写在最上面，逻辑写在下面 ========== */
+const DEMO_CONFIG = {
+  // 演示环节默认队列：5 位队员（2, 5, 8, 11, 14）
+  demoSeq: [2, 5, 8, 11, 14],
+
+  // 练习环节题库（适合小学四年级，给出首尾与总人数，求全队总和）
+  quizPool: [
+    { first: 1, step: 1, count: 10 },  // 55
+    { first: 2, step: 2, count: 10 },  // 110
+    { first: 1, step: 2, count: 10 },  // 100
+    { first: 3, step: 3, count: 9 },   // 135
+    { first: 4, step: 3, count: 8 },   // 116
+    { first: 5, step: 5, count: 9 },   // 225
+    { first: 2, step: 4, count: 7 },   // 98
+    { first: 6, step: 4, count: 10 }   // 240
+  ]
+};
+
+// 演示交互状态：
+// 1) copyCount: 0..n，表示已从后往前倒序复制了多少人（下排第 0..copyCount-1 位出现）
+// 2) groupState[col]: 0=未分组, 1=已点上排(或下排)待配对, 2=已圈出方框, 3=已点击方框亮出每组的值
+// 3) sumStage: 0=未算总数, 1=已一键算出“两队总数”, 2=已点击“两队总数”切换为“一队总数”并除以2
+let mode = 'demo';
+let copyCount = 0;
+let lastCopiedSlot = -1;
+let groupState = [];
+let pendingSide = []; // 记录某列先点了 'top' 还是 'bot'
+let sumStage = 0;
+
+let quizIdx = -1;
+let currentQuiz = null;
+let quizSolved = false;
+
+const svg = document.getElementById('sceneSvg');
+const kickerText = document.getElementById('kickerText');
+const titleText = document.getElementById('titleText');
+const demoControls = document.getElementById('demoControls');
+const calcDoubleBtn = document.getElementById('calcDoubleBtn');
+const resetBtn = document.getElementById('resetBtn');
+const quizControls = document.getElementById('quizControls');
+const ansInput = document.getElementById('ansInput');
+const checkBtn = document.getElementById('checkBtn');
+const newQuizBtn = document.getElementById('newQuizBtn');
+const quizNote = document.getElementById('quizNote');
+const toggleModeBtn = document.getElementById('toggleModeBtn');
+
+function resetDemoState() {
+  const n = DEMO_CONFIG.demoSeq.length;
+  copyCount = 0;
+  lastCopiedSlot = -1;
+  groupState = Array(n).fill(0);
+  pendingSide = Array(n).fill('');
+  sumStage = 0;
+}
+
+/* ---------- 人物 SVG 绘制辅助函数 ---------- */
+function drawPersonSvg(opts) {
+  // opts: { cx, bodyY, val, isCap, isClone, selected, id, cls, dataAttrs }
+  const { cx, bodyY, val, isCap, isClone, selected, id, cls, dataAttrs } = opts;
+  const bodyW = 76;
+  const bodyH = 60;
+  const headY = bodyY - 20;
+
+  let bodyFill = 'var(--accent)';
+  let bodyStroke = 'none';
+  let bodyDash = 'none';
+  let txtFill = 'var(--accent-ink)';
+  let headFill = 'var(--accent)';
+  let headStroke = 'var(--accent)';
+
+  if (isClone) {
+    bodyFill = selected ? 'var(--accent)' : 'var(--surface-2)';
+    bodyStroke = isCap ? 'var(--ink)' : 'var(--accent)';
+    bodyDash = selected ? 'none' : '6 4';
+    txtFill = selected ? 'var(--accent-ink)' : 'var(--ink)';
+    headFill = selected ? 'var(--accent)' : 'var(--surface)';
+    headStroke = isCap ? 'var(--ink)' : 'var(--accent)';
+  } else if (isCap) {
+    bodyFill = selected ? 'var(--accent)' : 'var(--ink)';
+    txtFill = 'var(--accent-ink)';
+    headFill = bodyFill;
+    headStroke = bodyFill;
+  } else {
+    bodyFill = selected ? 'var(--accent)' : 'var(--ink)';
+    txtFill = 'var(--accent-ink)';
+    headFill = bodyFill;
+    headStroke = bodyFill;
+  }
+
+  return `
+    <g ${id ? `id="${id}"` : ''} class="${cls || ''}" ${dataAttrs || ''}>
+      <!-- 触控热区 -->
+      <rect x="${cx - 46}" y="${headY - 26}" width="92" height="${bodyH + 54}" fill="transparent"/>
+      <!-- 身体 -->
+      <rect x="${cx - bodyW / 2}" y="${bodyY}" width="${bodyW}" height="${bodyH}" rx="14" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="${isClone ? 2.2 : 0}" stroke-dasharray="${bodyDash}"/>
+      <!-- 头部 -->
+      <circle cx="${cx}" cy="${headY}" r="16" fill="${headFill}" stroke="${headStroke}" stroke-width="2.2"/>
+      <!-- 队长小旗 -->
+      ${isCap ? `
+        <line x1="${cx - 22}" y1="${headY - 28}" x2="${cx - 22}" y2="${headY + 10}" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M${cx - 22} ${headY - 28} L${cx} ${headY - 20} L${cx - 22} ${headY - 12} Z" fill="var(--accent)"/>
+      ` : ''}
+      <!-- 胸牌数字 -->
+      <text x="${cx}" y="${bodyY + 39}" text-anchor="middle" fill="${txtFill}" font-size="25" font-weight="800" class="num">${val}</text>
+    </g>
+  `;
+}
+
+/* ---------- 演示模式渲染 ---------- */
+function renderDemo() {
+  const seq = DEMO_CONFIG.demoSeq;
+  const rev = [...seq].reverse();
+  const n = seq.length;
+  const pairSum = seq[0] + seq[n - 1];
+  const doubleSum = pairSum * n;
+  const singleSum = doubleSum / 2;
+
+  const copyDone = copyCount >= n;
+  const allGroupsValued = copyDone && groupState.every(s => s === 3);
+
+  kickerText.textContent = '等差数列 · 高斯求和';
+  titleText.innerHTML = '全队加起来，一共是<span class="hl">多少</span>？';
+  demoControls.style.display = 'flex';
+  quizControls.classList.remove('show');
+  toggleModeBtn.textContent = '出题练一练';
+
+  // 全部 5 组都亮出每组的值后，出现“计算两队总数”按钮
+  calcDoubleBtn.style.display = allGroupsValued && sumStage === 0 ? 'inline-flex' : 'none';
+  resetBtn.style.display = copyCount > 0 ? 'inline-flex' : 'none';
+
+  const startX = 160;
+  const colStep = 180;
+  const topBodyY = 82;
+  const botBodyY = 220;
+
+  let html = '';
+
+  // 1. 先绘制上下分组方框与每组结果（在人物下方作为容器框）
+  if (copyDone) {
+    for (let col = 0; col < n; col++) {
+      const cx = startX + col * colStep;
+      const gs = groupState[col];
+      if (gs >= 2) {
+        const boxInteractive = gs === 2;
+        const boxOpacity = sumStage === 2 ? 0.25 : 1;
+        html += `
+          <g class="group-box ${boxInteractive ? 'tap-target' : ''}" data-col="${col}" opacity="${boxOpacity}">
+            <rect x="${cx - 56}" y="34" width="112" height="256" rx="18" fill="transparent" stroke="var(--accent)" stroke-width="${gs === 3 ? 2.6 : 2.8}" stroke-dasharray="${gs === 3 ? 'none' : '7 5'}"/>
+            <text x="${cx}" y="170" text-anchor="middle" fill="var(--accent)" font-size="22" font-weight="800">+</text>
+            ${gs === 3 ? `
+              <g class="new-pop">
+                <rect x="${cx - 38}" y="298" width="76" height="34" rx="17" fill="var(--accent)"/>
+                <text x="${cx}" y="321" text-anchor="middle" fill="var(--accent-ink)" font-size="18" font-weight="800" class="num">${pairSum}</text>
+              </g>
+            ` : ''}
+          </g>
+        `;
+      }
+    }
+  }
+
+  // 2. 绘制上排原队列人物
+  for (let i = 0; i < n; i++) {
+    const cx = startX + i * colStep;
+    const isCap = i === 0;
+    // 复制阶段：从后往前依次点击，当前期望点的是 n - 1 - copyCount
+    const expectCopyIdx = n - 1 - copyCount;
+    const canCopyClick = !copyDone && i === expectCopyIdx;
+    const alreadyCopied = !copyDone && i > expectCopyIdx;
+    // 分组阶段：未成组且未点过上排
+    const canGroupTop = copyDone && groupState[i] < 2;
+    const topSelected = (copyDone && groupState[i] === 1 && pendingSide[i] === 'top') || alreadyCopied;
+
+    html += `
+      <text x="${cx}" y="24" text-anchor="middle" fill="${isCap ? 'var(--ink)' : 'var(--ink-3)'}" font-size="14" font-weight="${isCap ? 800 : 600}">
+        ${isCap ? '队长' : '第 ' + (i + 1) + ' 位'}
+      </text>
+    `;
+    html += drawPersonSvg({
+      cx,
+      bodyY: topBodyY,
+      val: seq[i],
+      isCap,
+      isClone: false,
+      selected: topSelected || (copyDone && groupState[i] >= 2),
+      cls: `top-person ${(canCopyClick || canGroupTop) ? 'tap-target' : ''}`,
+      dataAttrs: `data-idx="${i}"`
+    });
+  }
+
+  // 3. 绘制下排倒序复制队列人物（从左到右逐个出现）
+  if (copyCount > 0) {
+    html += `<g class="fade-row" opacity="${sumStage === 2 ? 0.16 : 1}">`;
+    for (let col = 0; col < copyCount; col++) {
+      const cx = startX + col * colStep;
+      const isCapClone = col === n - 1; // 原队第 1 位队长倒序后在最右侧
+      const canGroupBot = copyDone && groupState[col] < 2;
+      const botSelected = copyDone && groupState[col] === 1 && pendingSide[col] === 'bot';
+      const popCls = col === lastCopiedSlot ? 'new-pop' : '';
+
+      html += drawPersonSvg({
+        cx,
+        bodyY: botBodyY,
+        val: rev[col],
+        isCap: isCapClone,
+        isClone: true,
+        selected: botSelected,
+        cls: `bot-person ${canGroupBot ? 'tap-target' : ''} ${popCls}`,
+        dataAttrs: `data-col="${col}"`
+      });
+    }
+    html += `</g>`;
+  }
+
+  // 4. 底部结果条：两队总数（点击“两队总数”切换为一队总数并除以 2）
+  if (sumStage === 1) {
+    html += `
+      <g id="sumBar" class="tap-target new-pop">
+        <rect x="260" y="356" width="520" height="52" rx="26" fill="var(--bg)" stroke="var(--accent)" stroke-width="2.4"/>
+        <text x="520" y="390" text-anchor="middle" fill="var(--ink)" font-size="22" font-weight="800" class="num">
+          <tspan fill="var(--accent)" text-decoration="underline">两队总数</tspan>：${pairSum} × ${n} = ${doubleSum}
+        </text>
+      </g>
+    `;
+  } else if (sumStage === 2) {
+    html += `
+      <g id="sumBar" class="new-pop">
+        <rect x="240" y="356" width="560" height="52" rx="26" fill="var(--accent)"/>
+        <text x="520" y="390" text-anchor="middle" fill="var(--accent-ink)" font-size="22" font-weight="800" class="num">
+          一队总数：${doubleSum} ÷ 2 = ${singleSum}
+        </text>
+      </g>
+    `;
+  }
+
+  svg.innerHTML = html;
+  lastCopiedSlot = -1;
+
+  // 绑定事件：上排人物点击（步骤 1 倒序复制 / 步骤 2 上下分组）
+  svg.querySelectorAll('.top-person').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = Number(el.dataset.idx);
+      if (!copyDone) {
+        const expectIdx = n - 1 - copyCount;
+        if (idx === expectIdx) {
+          lastCopiedSlot = copyCount;
+          copyCount++;
+          sfx(copyCount >= n ? 'ok' : 'tap');
+          renderDemo();
+        }
+      } else if (groupState[idx] === 0) {
+        groupState[idx] = 1;
+        pendingSide[idx] = 'top';
+        sfx('tap');
+        renderDemo();
+      } else if (groupState[idx] === 1 && pendingSide[idx] === 'bot') {
+        groupState[idx] = 2;
+        pendingSide[idx] = '';
+        sfx('ok');
+        renderDemo();
+      } else if (groupState[idx] === 2) {
+        groupState[idx] = 3;
+        sfx('ok');
+        renderDemo();
+      }
+    });
+  });
+
+  // 绑定事件：下排人物点击（步骤 2 上下分组）
+  svg.querySelectorAll('.bot-person').forEach(el => {
+    el.addEventListener('click', () => {
+      const col = Number(el.dataset.col);
+      if (!copyDone) return;
+      if (groupState[col] === 0) {
+        groupState[col] = 1;
+        pendingSide[col] = 'bot';
+        sfx('tap');
+        renderDemo();
+      } else if (groupState[col] === 1 && pendingSide[col] === 'top') {
+        groupState[col] = 2;
+        pendingSide[col] = '';
+        sfx('ok');
+        renderDemo();
+      } else if (groupState[col] === 2) {
+        groupState[col] = 3;
+        sfx('ok');
+        renderDemo();
+      }
+    });
+  });
+
+  // 绑定事件：点击已圈好的方框，给出每组的值
+  svg.querySelectorAll('.group-box').forEach(el => {
+    el.addEventListener('click', () => {
+      const col = Number(el.dataset.col);
+      if (groupState[col] === 2) {
+        groupState[col] = 3;
+        sfx('ok');
+        renderDemo();
+      }
+    });
+  });
+
+  // 绑定事件：点击“两队总数”切换为“一队总数”并除以 2
+  const sumBar = document.getElementById('sumBar');
+  if (sumBar && sumStage === 1) {
+    sumBar.addEventListener('click', () => {
+      sumStage = 2;
+      sfx('win');
+      renderDemo();
+    });
+  }
+}
+
+/* ---------- 练习模式渲染（同款人物形象） ---------- */
+function pickNextQuiz() {
+  const pool = DEMO_CONFIG.quizPool;
+  quizIdx = (quizIdx + 1) % pool.length;
+  currentQuiz = pool[quizIdx];
+  quizSolved = false;
+  ansInput.value = '';
+  ansInput.disabled = false;
+  checkBtn.disabled = false;
+  quizNote.className = 'quiz-note';
+  quizNote.textContent = '';
+  renderQuiz();
+  ansInput.focus();
+}
+
+function renderQuiz() {
+  const q = currentQuiz;
+  const last = q.first + (q.count - 1) * q.step;
+  const pairSum = q.first + last;
+  const totalSum = (pairSum * q.count) / 2;
+
+  kickerText.textContent = '等差数列 · 练一练';
+  titleText.innerHTML = `全队一共 <span class="hl num">${q.count}</span> 人，加起来是多少？`;
+  demoControls.style.display = 'none';
+  quizControls.classList.add('show');
+  toggleModeBtn.textContent = '回到演示';
+
+  const bodyY = 194;
+  const slots = [
+    { x: 130, pos: 1, val: q.first, isCap: true },
+    { x: 310, pos: 2, val: q.first + q.step },
+    { x: 490, pos: 3, val: q.first + q.step * 2 },
+    { x: 690, ellipsis: true },
+    { x: 896, pos: q.count, val: last, isLast: true }
+  ];
+
+  let html = `
+    <path d="M130 116 L130 90 L896 90 L896 116" fill="none" stroke="var(--line)" stroke-width="2.5"/>
+    <rect x="424" y="70" width="178" height="38" rx="19" fill="var(--bg)"/>
+    <text x="513" y="95" text-anchor="middle" fill="var(--ink)" font-size="17" font-weight="800" class="num">共 ${q.count} 位队员</text>
+  `;
+
+  slots.forEach((s, idx) => {
+    if (s.ellipsis) {
+      html += `<text x="${s.x}" y="${bodyY + 38}" text-anchor="middle" fill="var(--ink-3)" font-size="34" font-weight="800">· · ·</text>`;
+      return;
+    }
+
+    if (idx === 0 || idx === 1) {
+      const nextX = slots[idx + 1].x;
+      html += `<text x="${(s.x + nextX) / 2}" y="${bodyY + 38}" text-anchor="middle" fill="var(--ink-3)" font-size="24" font-weight="800">+</text>`;
+    }
+
+    html += drawPersonSvg({
+      cx: s.x,
+      bodyY,
+      val: s.val,
+      isCap: !!s.isCap,
+      isClone: false,
+      selected: !!s.isLast,
+      cls: ''
+    });
+
+    html += `
+      <text x="${s.x}" y="${bodyY + 90}" text-anchor="middle" fill="${s.isLast ? 'var(--accent)' : (s.isCap ? 'var(--ink)' : 'var(--ink-2)')}" font-size="16" font-weight="${s.isCap || s.isLast ? 800 : 600}">
+        ${s.isCap ? '队长 (第1位)' : '第 ' + s.pos + ' 位'}
+      </text>
+    `;
+  });
+
+  if (quizSolved) {
+    html += `
+      <g class="new-pop">
+        <rect x="230" y="346" width="580" height="50" rx="25" fill="var(--accent)"/>
+        <text x="520" y="378" text-anchor="middle" fill="var(--accent-ink)" font-size="20" font-weight="800" class="num">
+          (${q.first} + ${last}) × ${q.count} ÷ 2 = ${pairSum} × ${q.count} ÷ 2 = ${totalSum}
+        </text>
+      </g>
+    `;
+  }
+
+  svg.innerHTML = html;
+}
+
+function checkQuizAnswer() {
+  if (quizSolved) return;
+  const q = currentQuiz;
+  const raw = ansInput.value.trim();
+  if (raw === '') {
+    sfx('no');
+    fx(ansInput, 'shake');
+    return;
+  }
+
+  const val = Number(raw);
+  const last = q.first + (q.count - 1) * q.step;
+  const doubleSum = (q.first + last) * q.count;
+  const correct = doubleSum / 2;
+
+  if (val === correct) {
+    quizSolved = true;
+    sfx('ok');
+    ansInput.disabled = true;
+    checkBtn.disabled = true;
+    quizNote.className = 'quiz-note good';
+    quizNote.textContent = '✓ 算对啦！';
+    renderQuiz();
+    fx(newQuizBtn, 'pop');
+  } else {
+    sfx('no');
+    fx(ansInput, 'shake');
+    quizNote.className = 'quiz-note bad';
+    if (val === doubleSum) {
+      quizNote.textContent = '这是两队合起来的总数哦，别忘了除以 2！';
+    } else {
+      quizNote.textContent = '再算算看！';
+    }
+  }
+}
+
+/* ---------- 事件绑定 ---------- */
+calcDoubleBtn.addEventListener('click', () => {
+  sumStage = 1;
+  sfx('ok');
+  renderDemo();
+});
+
+resetBtn.addEventListener('click', () => {
+  resetDemoState();
+  sfx('tap');
+  renderDemo();
+});
+
+toggleModeBtn.addEventListener('click', () => {
+  sfx('tap');
+  if (mode === 'demo') {
+    mode = 'quiz';
+    pickNextQuiz();
+  } else {
+    mode = 'demo';
+    renderDemo();
+  }
+});
+
+checkBtn.addEventListener('click', checkQuizAnswer);
+ansInput.addEventListener('keydown', e => { if (e.key === 'Enter') checkQuizAnswer(); });
+newQuizBtn.addEventListener('click', () => {
+  sfx('tap');
+  pickNextQuiz();
+});
+
+resetDemoState();
+renderDemo();
+</script>
+</body>
+</html>

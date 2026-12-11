@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>最不利原理 · 口袋摸彩球</title>
+<style>
+/* ========== 一、配色：蓝图里选定的那一组，整套课件每一页完全一样 ========== */
+:root {
+  --bg: #F6F1E7;                      /* 底色 */
+  --surface: #FFFDF8;                 /* 卡片、面板 */
+  --surface-2: #EBE4D6;               /* 凹槽、轨道、未选中的底 */
+  --ink: #1F1B16;                     /* 主文字 */
+  --ink-2: #5A544A;                   /* 次要文字 */
+  --ink-3: #736D62;                   /* 说明文字 */
+  --line: rgba(31, 27, 22, 0.14);     /* 描边、分隔线 */
+  --accent: #C4411A;                  /* 唯一的强调色 */
+  --accent-ink: #FFFFFF;              /* 强调色上面的文字 */
+}
+/* ========== 二、骨架和部件：每一页完全一样，不要改 ========== */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: clamp(16px, calc(min(1vw, 1.78vh) * 1.12), 34px); }   /* 1rem 跟着屏幕等比缩放，1080p 下约 21px。尺寸都用 rem 写 */
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-size: 1rem; line-height: 1.7; overflow: hidden;
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+h1 { font-size: 3rem; line-height: 1.15; font-weight: 800; text-wrap: balance; }
+h2 { font-size: 2rem; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+h3 { font-size: 1.3rem; line-height: 1.3; font-weight: 700; }
+button { font: inherit; color: inherit; }
+svg { display: block; max-width: 100%; }
+/* 舞台：占满整屏。内容区 main 吃掉标题以下的全部空间 */
+.stage { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 1.2rem;
+  padding: clamp(20px, 4.5vh, 64px) clamp(20px, 5vw, 110px) clamp(16px, 3vh, 44px); }
+.stage > main { flex: 1; min-height: 0; }
+.kicker { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); }
+.lead { font-size: 1.25rem; color: var(--ink-2); max-width: 30em; }
+.small { font-size: max(0.8rem, 14px); color: var(--ink-3); }
+.num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.hl { color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 52px; padding: 0.5em 1.6em;
+  border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer;
+  transition: transform 0.12s, filter 0.15s, opacity 0.15s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: scale(0.97); }
+.btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.card { background: var(--surface); border-radius: 1rem; padding: 1.4rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.8em; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-2); font-size: max(0.8rem, 14px); font-weight: 600; white-space: nowrap; }
+/* 反馈区：固定放在页面里的一行，不用弹窗。对 = 强调色加对勾；错 = 文字说明加抖动，不用红色 */
+.note { min-height: 3.4em; color: var(--ink-2); }
+.note.good { color: var(--accent); }
+.note.bad { color: var(--ink); }
+.shake { animation: shake 0.32s linear; }
+.pop { animation: pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@keyframes pop { 50% { transform: scale(1.14); } }
+/* 入场：给元素加 class="in"，再用 style="--i:1" 排先后 */
+.in { animation: in 0.56s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 80ms + 100ms); }
+@keyframes in { from { opacity: 0; transform: translateY(1.2rem); } }
+/* 小屏：改成可以上下滚动的单列 */
+@media (max-width: 720px) {
+  body { overflow: auto; }
+  .stage { height: auto; min-height: 100dvh; }
+  h1 { font-size: 2.2rem; } h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+/* ========== 三、本页样式：只有这一段每页不同 ========== */
+.head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8rem; }
+.help-btn { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-3); display: grid; place-items: center; cursor: pointer; transition: border-color 0.15s, color 0.15s, transform 0.12s; }
+.help-btn:hover { border-color: var(--accent); color: var(--accent); }
+.help-btn:active { transform: scale(0.92); }
+.guide-mask { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--ink) 40%, transparent); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.guide-mask.open { opacity: 1; pointer-events: auto; }
+.guide-card { width: min(32rem, 100%); max-height: 86dvh; overflow-y: auto; background: var(--surface); border: 1.5px solid var(--line); border-radius: 1.1rem; padding: 1.3rem 1.5rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.guide-close { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+.guide-close:hover { border-color: var(--accent); color: var(--accent); }
+.guide-sec { display: flex; flex-direction: column; gap: 0.35rem; }
+.guide-sec h3 { font-size: 0.95rem; color: var(--accent); }
+.guide-list { padding-left: 1.2em; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.92rem; color: var(--ink-2); line-height: 1.55; }
+.guide-list strong { color: var(--ink); }
+
+.main-wrap { display: flex; flex-direction: column; gap: 1rem; height: 100%; }
+.canvas-wrap { flex: 1; min-height: 0; background: var(--surface); border-radius: 1.2rem; padding: 0.9rem 1.4rem; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--line); }
+.scene-svg { width: 100%; height: 100%; max-height: 100%; user-select: none; }
+.bottom-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; min-height: 52px; }
+.btn-group { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+
+.mode-switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); gap: 4px; flex-wrap: wrap; }
+.mode-btn { min-height: 44px; padding: 0 1.15em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.mode-btn.on { background: var(--accent); color: var(--accent-ink); }
+
+.bag-tap { cursor: pointer; transform-box: fill-box; transform-origin: center center; transition: transform 0.14s ease; }
+.bag-tap:hover { transform: scale(1.03); }
+.bag-tap:active { transform: scale(0.95); }
+.ball-pop { animation: ballPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes ballPop { from { opacity: 0; transform: translateX(-28px) scale(0.65); } to { opacity: 1; transform: none; } }
+.new-pop { animation: winPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); transform-box: fill-box; transform-origin: center center; }
+@keyframes winPop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 720px) {
+  body { overflow: hidden; }
+  .stage { height: 100vh; height: 100dvh; gap: 0.65rem; padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); }
+  .kicker { font-size: 0.72rem; letter-spacing: 0.08em; }
+  h1 { font-size: 1.32rem; line-height: 1.28; }
+  .help-btn { width: 36px; height: 36px; }
+  .main-wrap { gap: 0.65rem; }
+  .canvas-wrap { padding: 0.4rem 0.5rem; border-radius: 0.9rem; }
+  .bottom-bar { justify-content: center; gap: 0.55rem; min-height: auto; }
+  .mode-switch { width: 100%; justify-content: center; }
+  .mode-btn { min-height: 38px; padding: 0 0.65em; font-size: 0.82rem; flex: 1 1 auto; }
+  .btn-group { width: 100%; justify-content: center; gap: 0.5rem; }
+  .btn { min-height: 40px; padding: 0.35em 1.15em; font-size: 0.88rem; }
+}
+@media (max-height: 520px) {
+  body { overflow: hidden; }
+  .stage { height: 100vh; height: 100dvh; gap: 0.45rem; padding: 8px 18px; }
+  .kicker { display: none; }
+  h1 { font-size: 1.2rem; }
+  .help-btn { width: 34px; height: 34px; }
+  .main-wrap { gap: 0.45rem; }
+  .canvas-wrap { padding: 0.35rem 0.6rem; }
+  .mode-btn { min-height: 34px; font-size: 0.8rem; }
+  .btn { min-height: 36px; font-size: 0.84rem; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="head-row">
+    <div>
+      <p class="kicker in">最不利原理 · 口袋摸彩球（黑、白、红各 5 个）</p>
+      <h1 class="in" style="--i:1" id="titleText"><span class="hl">至少</span>取出几个，才能<span class="hl">保证</span>有 2 个颜色相同？</h1>
+    </div>
+    <button class="help-btn in" style="--i:1" id="helpBtn" aria-label="教师使用说明" title="使用说明">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <main class="main-wrap">
+    <section class="canvas-wrap in" style="--i:2">
+      <svg class="scene-svg" viewBox="0 0 1040 430" id="sceneSvg" aria-label="口袋摸彩球最不利原理演示画布"></svg>
+    </section>
+
+    <section class="bottom-bar in" style="--i:3">
+      <div class="mode-switch" role="group" aria-label="切换题目">
+        <button class="mode-btn on" data-q="q1">① 2 个同色</button>
+        <button class="mode-btn" data-q="q2">② 每种都有</button>
+        <button class="mode-btn" data-q="q3">③ 2 种各 3 个</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn ghost" id="undoBtn" style="display:none;">撤回 1 个</button>
+        <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="guide-mask" id="guideMask" aria-hidden="true">
+  <div class="guide-card" role="dialog" aria-label="使用说明">
+    <div class="guide-head">
+      <h3>教师使用说明 · 口袋摸彩球</h3>
+      <button class="guide-close" id="guideClose" aria-label="关闭">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="guide-sec">
+      <h3>教学目标</h3>
+      <p class="small">通过黑、白、红各 5 个彩球的三连问，掌握同色、全色、多色定额三种典型最不利构造思路。</p>
+    </div>
+    <div class="guide-sec">
+      <h3>操作与课堂节奏</h3>
+      <ol class="guide-list">
+        <li><strong>点击左侧大口袋</strong>：每次按“始终最倒霉”的顺序摸出 1 颗球，自动落进右侧对应颜色槽位。</li>
+        <li><strong>切换三道题</strong>：点左下角在“① 2 个同色 / ② 每种都有 / ③ 2 种各 3 个”之间切换；可随时点“撤回 1 个”回退讲解。</li>
+      </ol>
+    </div>
+    <div class="guide-sec">
+      <h3>答案速查</h3>
+      <ul class="guide-list num">
+        <li><strong>① 2 个同色</strong>：1 + 1 + 1 + 1 = 4 个</li>
+        <li><strong>② 每种都有</strong>：5 + 5 + 1 = 11 个</li>
+        <li><strong>③ 2 种各 3 个</strong>：5 + 2 + 2 + 1 = 10 个</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+/* ========== 公共脚本：每一页完全一样，不要改 ========== */
+/* 翻页：页面在播放器里时，把翻页相关的按键交给播放器。页面里想主动翻页，调用 deck('next')。 */
+function deck(cmd, index) { if (parent !== window) parent.postMessage({ deck: cmd, index: index }, '*'); }
+addEventListener('keydown', function (e) {
+  if (parent === window || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (/^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|Escape|g|G|f|F|m|M)$/.test(e.key)) parent.postMessage({ deck: 'key', key: e.key }, '*');
+});
+/* 音效：sfx('tap') 点击，sfx('ok') 正确，sfx('no') 错误，sfx('win') 过关。播放器静音时自动不响。 */
+var deckMuted = false, deckAudio = null;
+try { deckMuted = localStorage.getItem('deck:muted') === '1'; } catch (e) {}
+addEventListener('message', function (e) { if (e.data && e.data.deck === 'mute') deckMuted = !!e.data.muted; });
+function sfx(name) {
+  if (deckMuted) return;
+  try {
+    deckAudio = deckAudio || new (window.AudioContext || window.webkitAudioContext)();
+    var notes = { tap: [[740, 0, 0.05]], ok: [[660, 0, 0.12], [990, 0.09, 0.2]], no: [[220, 0, 0.22]], win: [[523, 0, 0.25], [659, 0.09, 0.25], [784, 0.18, 0.25], [1047, 0.27, 0.5]] }[name] || [];
+    notes.forEach(function (n) {
+      var o = deckAudio.createOscillator(), g = deckAudio.createGain(), t = deckAudio.currentTime + n[1];
+      o.type = name === 'no' ? 'sine' : 'triangle'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + n[2]);
+      o.connect(g); g.connect(deckAudio.destination); o.start(t); o.stop(t + n[2] + 0.03);
+    });
+  } catch (e) {}
+}
+/* 星星：stars.save('07', 3) 记下第 7 页得了 3 颗；stars.total() 读全课累计。同一页重玩只留最高分。 */
+var stars = {
+  key: 'deck:stars:' + document.title.split('·')[0].trim(),
+  all: function () { try { return JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { return {}; } },
+  save: function (page, n) { var a = this.all(); a[page] = Math.max(a[page] || 0, n); try { localStorage.setItem(this.key, JSON.stringify(a)); } catch (e) {} },
+  total: function () { var a = this.all(), t = 0; for (var k in a) t += a[k]; return t; }
+};
+/* 动一下：fx(元素, 'shake') 答错时抖一抖，fx(元素, 'pop') 答对时弹一下 */
+function fx(el, name) { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); }
+</script>
+<script>
+/* ========== 本页脚本：内容数据写在最上面，逻辑写在下面 ========== */
+const DEMO_CONFIG = {
+  perColor: 5, // 每种颜色各有 5 个球
+  colors: [
+    { key: 'black', name: '黑球' },
+    { key: 'white', name: '白球' },
+    { key: 'red',   name: '红球' }
+  ],
+  // 三道题对应的“始终最倒霉”出球顺序
+  questions: {
+    q1: {
+      titleHtml: '<span class="hl">至少</span>取出几个，才能<span class="hl">保证</span>有 2 个颜色相同？',
+      // 最倒霉：黑1 + 白1 + 红1 = 3，再 +1（红）达成 2 个同色
+      sequence: ['black', 'white', 'red', 'red'],
+      formula: '1 + 1 + 1 + 1 = 4 个',
+      winColors: ['red']
+    },
+    q2: {
+      titleHtml: '<span class="hl">至少</span>取出几个，才能<span class="hl">保证</span>每种颜色都有？',
+      // 最倒霉：黑5 + 白5 = 10，再 +1（红）集齐三种颜色
+      sequence: ['black', 'black', 'black', 'black', 'black', 'white', 'white', 'white', 'white', 'white', 'red'],
+      formula: '5 + 5 + 1 = 11 个',
+      winColors: ['black', 'white', 'red']
+    },
+    q3: {
+      titleHtml: '<span class="hl">至少</span>取出几个，才能<span class="hl">保证</span>有 2 种颜色各 3 个？',
+      // 最倒霉：黑5 + 白2 + 红2 = 9，再 +1（红）凑齐 2 种颜色各 3 个
+      sequence: ['black', 'black', 'black', 'black', 'black', 'white', 'white', 'red', 'red', 'red'],
+      formula: '5 + 2 + 2 + 1 = 10 个',
+      winColors: ['black', 'red']
+    }
+  }
+};
+
+let currentQ = 'q1';
+let step = 0;         // 已摸出的球数
+let animateNew = false;
+
+const svg = document.getElementById('sceneSvg');
+const titleText = document.getElementById('titleText');
+const undoBtn = document.getElementById('undoBtn');
+const resetBtn = document.getElementById('resetBtn');
+const modeBtns = [...document.querySelectorAll('.mode-btn')];
+
+/* 绘制一颗彩球（黑 / 白 / 红） */
+function drawBall(cx, cy, colorKey, r, cls) {
+  let fill = 'var(--ink)';
+  let stroke = 'var(--ink)';
+  let shine = 'var(--surface)';
+
+  if (colorKey === 'white') {
+    fill = 'var(--surface)';
+    stroke = 'var(--ink)';
+    shine = 'var(--surface-2)';
+  } else if (colorKey === 'red') {
+    fill = 'var(--accent)';
+    stroke = 'var(--accent)';
+    shine = 'var(--accent-ink)';
+  }
+
+  return `
+    <g class="${cls || ''}">
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2.4"/>
+      <path d="M${cx - r * 0.45} ${cy - r * 0.25} A${r * 0.55} ${r * 0.55} 0 0 1 ${cx - r * 0.05} ${cy - r * 0.52}" fill="none" stroke="${shine}" stroke-width="2.6" stroke-linecap="round" opacity="${colorKey === 'white' ? 0.9 : 0.45}"/>
+    </g>
+  `;
+}
+
+function render() {
+  const q = DEMO_CONFIG.questions[currentQ];
+  const drawn = q.sequence.slice(0, step);
+  const done = step >= q.sequence.length;
+  const counts = { black: 0, white: 0, red: 0 };
+  drawn.forEach(c => counts[c]++);
+
+  const remain = {
+    black: DEMO_CONFIG.perColor - counts.black,
+    white: DEMO_CONFIG.perColor - counts.white,
+    red: DEMO_CONFIG.perColor - counts.red
+  };
+  const totalRemain = remain.black + remain.white + remain.red;
+  const lastColor = step > 0 ? drawn[step - 1] : '';
+
+  titleText.innerHTML = q.titleHtml;
+  modeBtns.forEach(b => b.classList.toggle('on', b.dataset.q === currentQ));
+  undoBtn.style.display = step > 0 ? 'inline-flex' : 'none';
+  resetBtn.style.display = step > 0 ? 'inline-flex' : 'none';
+
+  let html = '';
+
+  // 1. 左侧：不透明大口袋（点击即按最不利摸出 1 颗球）
+  const bagCx = 190;
+  const bagCanTap = !done;
+  html += `
+    <g id="bagNode" class="${bagCanTap ? 'bag-tap' : ''}">
+      <!-- 袋口褶皱 -->
+      <path d="M${bagCx - 54} 86 L${bagCx - 38} 116 L${bagCx + 38} 116 L${bagCx + 54} 86 Q${bagCx} 100 ${bagCx - 54} 86 Z" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round"/>
+      <!-- 束口绳 -->
+      <rect x="${bagCx - 44}" y="110" width="88" height="14" rx="7" fill="var(--accent)"/>
+      <!-- 袋身 -->
+      <path d="M${bagCx - 42} 124 C${bagCx - 118} 152 ${bagCx - 124} 288 ${bagCx - 86} 326 C${bagCx - 56} 352 ${bagCx + 56} 352 ${bagCx + 86} 326 C${bagCx + 124} 288 ${bagCx + 118} 152 ${bagCx + 42} 124 Z" fill="var(--surface-2)" stroke="${done ? 'var(--accent)' : 'var(--ink)'}" stroke-width="${done ? 3.2 : 2.6}"/>
+      <!-- 袋面大问号与剩余数量 -->
+      <text x="${bagCx}" y="220" text-anchor="middle" fill="${done ? 'var(--accent)' : 'var(--ink)'}" font-size="44" font-weight="800" class="num">
+        ${done ? '达成' : '?'}
+      </text>
+      <text x="${bagCx}" y="264" text-anchor="middle" fill="var(--ink-2)" font-size="17" font-weight="700" class="num">
+        袋内剩 ${totalRemain} 个
+      </text>
+      <text x="${bagCx}" y="294" text-anchor="middle" fill="var(--ink-3)" font-size="14" font-weight="600" class="num">
+        黑 ${remain.black} · 白 ${remain.white} · 红 ${remain.red}
+      </text>
+    </g>
+  `;
+
+  // 2. 右侧：黑、白、红三排展示槽（每排 5 个槽位）
+  const rowYs = [108, 206, 304];
+  const slotStartX = 486;
+  const slotStepX = 88;
+  const ballR = 26;
+
+  // 右上角已取总数徽章
+  html += `
+    <g>
+      <rect x="862" y="16" width="150" height="44" rx="22" fill="var(--bg)" stroke="${done ? 'var(--accent)' : 'var(--line)'}" stroke-width="${done ? 2 : 1.5}"/>
+      <text x="937" y="44" text-anchor="middle" fill="${done ? 'var(--accent)' : 'var(--ink)'}" font-size="18" font-weight="800" class="num">已取 ${step} 个</text>
+    </g>
+  `;
+
+  DEMO_CONFIG.colors.forEach((col, rIdx) => {
+    const cy = rowYs[rIdx];
+    const cnt = counts[col.key];
+    const isWinRow = done && q.winColors.includes(col.key);
+
+    // 整行底座槽框
+    html += `
+      <rect x="364" y="${cy - 40}" width="640" height="80" rx="18" fill="${isWinRow ? 'var(--bg)' : 'var(--surface)'}" stroke="${isWinRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isWinRow ? 2.8 : 1.6}"/>
+      <!-- 行颜色名 -->
+      <text x="416" y="${cy + 7}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink)'}" font-size="19" font-weight="800">${col.name}</text>
+      <!-- 行右侧计数 -->
+      <text x="954" y="${cy + 7}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink-2)'}" font-size="20" font-weight="800" class="num">${cnt} 个</text>
+    `;
+
+    // 5 个球槽
+    for (let i = 0; i < DEMO_CONFIG.perColor; i++) {
+      const cx = slotStartX + i * slotStepX;
+      if (i < cnt) {
+        const isLatest = animateNew && col.key === lastColor && i === cnt - 1;
+        html += drawBall(cx, cy, col.key, ballR, isLatest ? 'ball-pop' : '');
+      } else {
+        html += `<circle cx="${cx}" cy="${cy}" r="${ballR - 2}" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="5 5"/>`;
+      }
+    }
+  });
+
+  // 3. 达成后的简洁总结算式条
+  if (done) {
+    html += `
+      <g class="new-pop">
+        <rect x="430" y="366" width="500" height="48" rx="24" fill="var(--accent)"/>
+        <text x="680" y="397" text-anchor="middle" fill="var(--accent-ink)" font-size="21" font-weight="800" class="num">
+          至少取出：${q.formula}
+        </text>
+      </g>
+    `;
+  }
+
+  svg.innerHTML = html;
+  animateNew = false;
+
+  // 绑定点击口袋摸球
+  const bagEl = document.getElementById('bagNode');
+  if (bagEl && bagCanTap) {
+    bagEl.addEventListener('click', () => {
+      step++;
+      animateNew = true;
+      sfx(step >= q.sequence.length ? 'win' : 'tap');
+      render();
+    });
+  }
+}
+
+modeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const nextQ = btn.dataset.q;
+    if (nextQ === currentQ) return;
+    currentQ = nextQ;
+    step = 0;
+    animateNew = false;
+    sfx('tap');
+    render();
+  });
+});
+
+undoBtn.addEventListener('click', () => {
+  if (step <= 0) return;
+  step--;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
+
+resetBtn.addEventListener('click', () => {
+  step = 0;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
+
+const helpBtn = document.getElementById('helpBtn');
+const guideMask = document.getElementById('guideMask');
+const guideClose = document.getElementById('guideClose');
+function toggleGuide(open) {
+  guideMask.classList.toggle('open', open);
+  guideMask.setAttribute('aria-hidden', open ? 'false' : 'true');
+}
+helpBtn.addEventListener('click', () => { sfx('tap'); toggleGuide(true); });
+guideClose.addEventListener('click', () => { sfx('tap'); toggleGuide(false); });
+guideMask.addEventListener('click', e => { if (e.target === guideMask) toggleGuide(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && guideMask.classList.contains('open')) toggleGuide(false); });
+
+render();
+</script>
+</body>
+</html>
