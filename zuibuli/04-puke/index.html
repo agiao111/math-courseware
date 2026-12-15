@@ -91,6 +91,9 @@ svg { display: block; max-width: 100%; }
 .mode-switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); gap: 4px; flex-wrap: wrap; }
 .mode-btn { min-height: 44px; padding: 0 1.15em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
 .mode-btn.on { background: var(--accent); color: var(--accent-ink); }
+.luck-btn { min-height: 44px; padding: 0 1.05em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.luck-btn.on { background: var(--ink); color: var(--surface); }
+.luck-btn.on.worst { background: var(--accent); color: var(--accent-ink); }
 
 .deck-tap { cursor: pointer; transform-box: fill-box; transform-origin: center center; transition: transform 0.14s ease; }
 .deck-tap:hover { transform: scale(1.03); }
@@ -110,7 +113,7 @@ svg { display: block; max-width: 100%; }
   .canvas-wrap { padding: 0.4rem 0.5rem; border-radius: 0.9rem; }
   .bottom-bar { justify-content: center; gap: 0.55rem; min-height: auto; }
   .mode-switch { width: 100%; justify-content: center; }
-  .mode-btn { min-height: 38px; padding: 0 0.65em; font-size: 0.8rem; flex: 1 1 auto; }
+  .mode-btn, .luck-btn { min-height: 38px; padding: 0 0.65em; font-size: 0.8rem; flex: 1 1 auto; }
   .btn-group { width: 100%; justify-content: center; gap: 0.5rem; }
   .btn { min-height: 40px; padding: 0.35em 1.15em; font-size: 0.88rem; }
 }
@@ -122,7 +125,7 @@ svg { display: block; max-width: 100%; }
   .help-btn { width: 34px; height: 34px; }
   .main-wrap { gap: 0.45rem; }
   .canvas-wrap { padding: 0.35rem 0.6rem; }
-  .mode-btn { min-height: 34px; font-size: 0.8rem; }
+  .mode-btn, .luck-btn { min-height: 34px; font-size: 0.8rem; }
   .btn { min-height: 36px; font-size: 0.84rem; }
 }
 </style>
@@ -151,6 +154,10 @@ svg { display: block; max-width: 100%; }
         <button class="mode-btn" data-q="q3">(3) 抽到三张 A</button>
       </div>
       <div class="btn-group">
+        <div class="mode-switch" role="group" aria-label="切换幸运与倒霉模式">
+          <button class="luck-btn on" id="luckyBtn">最幸运</button>
+          <button class="luck-btn" id="worstBtn">最倒霉</button>
+        </div>
         <button class="btn ghost" id="undoBtn" style="display:none;">撤回一步</button>
         <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
       </div>
@@ -173,8 +180,8 @@ svg { display: block; max-width: 100%; }
     <div class="guide-sec">
       <h3>操作与课堂节奏</h3>
       <ol class="guide-list">
-        <li><strong>点击左侧牌堆</strong>：按最不利情况<strong>整组刷牌</strong>（每题仅需 3～4 下），避免逐张点牌拖慢节奏。</li>
-        <li><strong>第 (3) 题亮点</strong>：第 1 下刷光全部 48 张非 A 牌、只留最左侧 4 张 A，再逐张抽出第 1、2、3 张 A。</li>
+        <li><strong>先看“最幸运”</strong>：默认在最幸运模式，1～3 张直接抽中目标，反问“这能保证吗？”。</li>
+        <li><strong>再切“最倒霉”</strong>：点左侧牌堆整组刷牌；第 (3) 题开局先出 2 张 A（只差最后 1 张 A），结果第 2 下唰地刷光 48 张非 A 牌停在<strong>“差 1 张”</strong>临界态，第 3 下破局。</li>
       </ol>
     </div>
     <div class="guide-sec">
@@ -249,7 +256,13 @@ const DEMO_CONFIG = {
   questions: {
     q1: {
       titleHtml: '<span class="hl">至少</span>抽几张，才能<span class="hl">保证</span>抽到三种不同花色的牌？',
-      // 整组最不利：先抽光红心13张 → 再抽光方块13张 → 最后抽1张梅花A
+      luckySteps: [
+        { cards: ['spade:0'] },
+        { cards: ['heart:0'] },
+        { cards: ['club:0'], highlight: ['spade:0', 'heart:0', 'club:0'] }
+      ],
+      luckyFormula: '最幸运：只需 3 张',
+      // 最不利：先抽光红心13张 → 再抽光方块13张（差1张！）→ 最后抽1张梅花A
       steps: [
         { cards: fullSuit('heart') },
         { cards: fullSuit('diamond') },
@@ -259,7 +272,11 @@ const DEMO_CONFIG = {
     },
     q2: {
       titleHtml: '<span class="hl">至少</span>抽几张，才能<span class="hl">保证</span>抽到的牌中有黑桃？',
-      // 整组最不利：先抽光红心13张 → 梅花13张 → 方块13张 → 最后抽1张黑桃A
+      luckySteps: [
+        { cards: ['spade:0'], highlight: ['spade:0'] }
+      ],
+      luckyFormula: '最幸运：只需 1 张',
+      // 最不利：红心13 → 梅花13 → 方块13（黑桃全空，差1张！）→ 黑桃A
       steps: [
         { cards: fullSuit('heart') },
         { cards: fullSuit('club') },
@@ -270,24 +287,32 @@ const DEMO_CONFIG = {
     },
     q3: {
       titleHtml: '<span class="hl">至少</span>抽几张，才能<span class="hl">保证</span>抽到三张 A？',
-      // 整组最不利：先抽光全部48张非A牌 → 第1张A → 第2张A → 第3张A达成
-      steps: [
-        { cards: nonACards() },
+      luckySteps: [
+        { cards: ['spade:0'] },
         { cards: ['heart:0'] },
-        { cards: ['diamond:0'] },
+        { cards: ['club:0'], highlight: ['spade:0', 'heart:0', 'club:0'] }
+      ],
+      luckyFormula: '最幸运：只需 3 张',
+      // 最不利：开局先抽2张A（只差1张A！）→ 偏偏刷光全部48张非A牌（累计50张，差1张！）→ 第3张A破局
+      steps: [
+        { cards: ['heart:0', 'diamond:0'] },
+        { cards: nonACards() },
         { cards: ['club:0'], highlight: ['heart:0', 'diamond:0', 'club:0'] }
       ],
-      formula: '48 + 2 + 1 = 51 张'
+      formula: '2 + 48 + 1 = 51 张'
     }
   }
 };
 
 let currentQ = 'q1';
+let luckMode = 'lucky';
 let step = 0;
 let animateStep = false;
 
 const svg = document.getElementById('sceneSvg');
 const titleText = document.getElementById('titleText');
+const luckyBtn = document.getElementById('luckyBtn');
+const worstBtn = document.getElementById('worstBtn');
 const undoBtn = document.getElementById('undoBtn');
 const resetBtn = document.getElementById('resetBtn');
 const modeBtns = [...document.querySelectorAll('.mode-btn')];
@@ -315,16 +340,18 @@ function drawSuitIcon(key, cx, cy, s, color) {
 
 function render() {
   const q = DEMO_CONFIG.questions[currentQ];
-  const done = step >= q.steps.length;
+  const activeSteps = luckMode === 'lucky' ? q.luckySteps : q.steps;
+  const done = step >= activeSteps.length;
+  const isNearMiss = luckMode === 'worst' && step === activeSteps.length - 1;
 
   const drawnSet = new Set();
   const latestSet = new Set();
   const highlightSet = new Set();
 
   for (let i = 0; i < step; i++) {
-    q.steps[i].cards.forEach(c => drawnSet.add(c));
-    if (i === step - 1) q.steps[i].cards.forEach(c => latestSet.add(c));
-    if (done && q.steps[i].highlight) q.steps[i].highlight.forEach(c => highlightSet.add(c));
+    activeSteps[i].cards.forEach(c => drawnSet.add(c));
+    if (i === step - 1) activeSteps[i].cards.forEach(c => latestSet.add(c));
+    if (done && activeSteps[i].highlight) activeSteps[i].highlight.forEach(c => highlightSet.add(c));
   }
 
   const drawnCount = drawnSet.size;
@@ -332,37 +359,38 @@ function render() {
 
   titleText.innerHTML = q.titleHtml;
   modeBtns.forEach(b => b.classList.toggle('on', b.dataset.q === currentQ));
+  luckyBtn.classList.toggle('on', luckMode === 'lucky');
+  worstBtn.classList.toggle('on', luckMode === 'worst');
+  worstBtn.classList.toggle('worst', luckMode === 'worst');
   undoBtn.style.display = step > 0 ? 'inline-flex' : 'none';
   resetBtn.style.display = step > 0 ? 'inline-flex' : 'none';
 
   let html = '';
 
-  // 1. 左侧：厚实扑克牌堆（点击即按最不利整组抽牌）
   const deckCx = 136;
   const deckCy = 204;
   const deckCanTap = !done;
+  const deckBg = done ? 'var(--accent)' : (isNearMiss ? 'var(--surface-2)' : 'var(--ink)');
+  const deckBorder = done || isNearMiss ? 'var(--accent)' : 'var(--ink)';
+  const deckText = done ? 'var(--accent-ink)' : (isNearMiss ? 'var(--accent)' : 'var(--surface)');
   html += `
     <g id="deckNode" class="${deckCanTap ? 'deck-tap' : ''}">
-      <!-- 底层叠牌厚度 -->
       <rect x="${deckCx - 66}" y="${deckCy - 92}" width="144" height="202" rx="16" fill="var(--surface-2)" stroke="var(--line)" stroke-width="2"/>
       <rect x="${deckCx - 72}" y="${deckCy - 98}" width="144" height="202" rx="16" fill="var(--surface-2)" stroke="var(--line)" stroke-width="2"/>
-      <!-- 顶层牌背 -->
-      <rect x="${deckCx - 78}" y="${deckCy - 104}" width="144" height="202" rx="16" fill="${done ? 'var(--accent)' : 'var(--ink)'}" stroke="${done ? 'var(--accent)' : 'var(--ink)'}" stroke-width="2.5"/>
-      <rect x="${deckCx - 66}" y="${deckCy - 92}" width="120" height="178" rx="10" fill="none" stroke="${done ? 'var(--accent-ink)' : 'var(--surface)'}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.45"/>
-      <!-- 牌背菱形装饰 + 剩余张数 -->
-      <text x="${deckCx - 6}" y="${deckCy - 10}" text-anchor="middle" fill="${done ? 'var(--accent-ink)' : 'var(--surface)'}" font-size="36" font-weight="800" class="num">
-        ${done ? '达成' : remainCount}
+      <rect x="${deckCx - 78}" y="${deckCy - 104}" width="144" height="202" rx="16" fill="${deckBg}" stroke="${deckBorder}" stroke-width="${isNearMiss ? 3 : 2.5}" stroke-dasharray="${isNearMiss ? '8 5' : 'none'}"/>
+      <rect x="${deckCx - 66}" y="${deckCy - 92}" width="120" height="178" rx="10" fill="none" stroke="${deckText}" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.4"/>
+      <text x="${deckCx - 6}" y="${deckCy - 10}" text-anchor="middle" fill="${deckText}" font-size="${isNearMiss ? 30 : 36}" font-weight="800" class="num">
+        ${done ? '达成' : (isNearMiss ? '差 1 张' : remainCount)}
       </text>
-      <text x="${deckCx - 6}" y="${deckCy + 26}" text-anchor="middle" fill="${done ? 'var(--accent-ink)' : 'var(--surface)'}" font-size="16" font-weight="700" opacity="0.88">
+      <text x="${deckCx - 6}" y="${deckCy + 26}" text-anchor="middle" fill="${deckText}" font-size="16" font-weight="700" opacity="0.9">
         ${done ? '共抽 ' + drawnCount + ' 张' : '牌堆剩 ' + remainCount + ' 张'}
       </text>
-      <text x="${deckCx - 6}" y="${deckCy + 58}" text-anchor="middle" fill="${done ? 'var(--accent-ink)' : 'var(--surface)'}" font-size="14" font-weight="600" opacity="0.7" class="num">
+      <text x="${deckCx - 6}" y="${deckCy + 58}" text-anchor="middle" fill="${deckText}" font-size="14" font-weight="600" opacity="0.75" class="num">
         已抽 ${drawnCount} 张
       </text>
     </g>
   `;
 
-  // 2. 右侧：4 花色 × 13 张牌槽
   const rowYs = [88, 162, 236, 310];
   const cardStartX = 398;
   const cardStepX = 48;
@@ -373,13 +401,11 @@ function render() {
     const cy = rowYs[rIdx];
     const suitColor = suit.isRed ? 'var(--accent)' : 'var(--ink)';
 
-    // 计算该花色已抽张数
     let suitDrawn = 0;
     for (let r = 0; r < 13; r++) {
       if (drawnSet.has(`${suit.key}:${r}`)) suitDrawn++;
     }
 
-    // 左侧花色标识与本行计数
     html += `
       <g>
         ${drawSuitIcon(suit.key, 294, cy - 6, 22, suitColor)}
@@ -388,18 +414,22 @@ function render() {
       </g>
     `;
 
-    // 13 张牌槽
     for (let r = 0; r < 13; r++) {
       const id = `${suit.key}:${r}`;
       const cx = cardStartX + r * cardStepX;
       const isDrawn = drawnSet.has(id);
       const isHL = highlightSet.has(id);
       const isNew = animateStep && latestSet.has(id);
+      const isNearSlot = isNearMiss && !isDrawn && (
+        (currentQ === 'q3' && r === 0) ||
+        (currentQ === 'q2' && suit.key === 'spade' && r === 0) ||
+        (currentQ === 'q1' && (suit.key === 'spade' || suit.key === 'club') && r === 0)
+      );
 
       if (!isDrawn) {
         html += `
-          <rect x="${cx - cardW / 2}" y="${cy - cardH / 2}" width="${cardW}" height="${cardH}" rx="7" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 4"/>
-          <text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="var(--ink-3)" font-size="13" font-weight="600" opacity="0.45" class="num">${RANKS[r]}</text>
+          <rect x="${cx - cardW / 2}" y="${cy - cardH / 2}" width="${cardW}" height="${cardH}" rx="7" fill="none" stroke="${isNearSlot ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isNearSlot ? 2.4 : 1.5}" stroke-dasharray="${isNearSlot ? '5 3' : '4 4'}"/>
+          <text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="${isNearSlot ? 'var(--accent)' : 'var(--ink-3)'}" font-size="13" font-weight="${isNearSlot ? 800 : 600}" opacity="${isNearSlot ? 1 : 0.45}" class="num">${RANKS[r]}</text>
         `;
       } else {
         const bg = isHL ? 'var(--accent)' : 'var(--surface)';
@@ -418,13 +448,13 @@ function render() {
     }
   });
 
-  // 3. 底部简洁结果算式条
   if (done) {
+    const isLucky = luckMode === 'lucky';
     html += `
       <g class="new-pop">
-        <rect x="392" y="368" width="510" height="46" rx="23" fill="var(--accent)"/>
-        <text x="647" y="398" text-anchor="middle" fill="var(--accent-ink)" font-size="21" font-weight="800" class="num">
-          至少抽：${q.formula}
+        <rect x="392" y="368" width="510" height="46" rx="23" fill="${isLucky ? 'var(--ink)' : 'var(--accent)'}"/>
+        <text x="647" y="398" text-anchor="middle" fill="${isLucky ? 'var(--surface)' : 'var(--accent-ink)'}" font-size="21" font-weight="800" class="num">
+          ${isLucky ? q.luckyFormula : '至少抽：' + q.formula}
         </text>
       </g>
     `;
@@ -438,11 +468,29 @@ function render() {
     deckEl.addEventListener('click', () => {
       step++;
       animateStep = true;
-      sfx(step >= q.steps.length ? 'win' : 'ok');
+      sfx(step >= activeSteps.length ? 'win' : 'ok');
       render();
     });
   }
 }
+
+luckyBtn.addEventListener('click', () => {
+  if (luckMode === 'lucky') return;
+  luckMode = 'lucky';
+  step = 0;
+  animateStep = false;
+  sfx('tap');
+  render();
+});
+
+worstBtn.addEventListener('click', () => {
+  if (luckMode === 'worst') return;
+  luckMode = 'worst';
+  step = 0;
+  animateStep = false;
+  sfx('tap');
+  render();
+});
 
 modeBtns.forEach(btn => {
   btn.addEventListener('click', () => {

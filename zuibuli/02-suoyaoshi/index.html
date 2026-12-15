@@ -90,6 +90,10 @@ svg { display: block; max-width: 100%; }
 .mode-switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); gap: 4px; flex-wrap: wrap; }
 .mode-btn { min-height: 44px; padding: 0 1.2em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
 .mode-btn.on { background: var(--accent); color: var(--accent-ink); }
+.luck-btn { min-height: 44px; padding: 0 1.05em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.luck-btn.on { background: var(--surface-2); color: var(--ink); }
+.luck-btn.on.worst { background: var(--accent); color: var(--accent-ink); }
+.btn-group { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
 
 .tap-target { cursor: pointer; transition: opacity 0.2s ease, transform 0.15s ease; }
 .tap-target:hover { opacity: 0.88; }
@@ -107,7 +111,8 @@ svg { display: block; max-width: 100%; }
   .canvas-wrap { padding: 0.4rem 0.5rem; border-radius: 0.9rem; }
   .bottom-bar { justify-content: center; gap: 0.55rem; min-height: auto; }
   .mode-switch { width: 100%; justify-content: center; }
-  .mode-btn { min-height: 38px; padding: 0 0.8em; font-size: 0.82rem; flex: 1 1 auto; }
+  .mode-btn, .luck-btn { min-height: 38px; padding: 0 0.75em; font-size: 0.82rem; flex: 1 1 auto; }
+  .btn-group { width: 100%; justify-content: center; gap: 0.5rem; }
   .btn { min-height: 40px; padding: 0.35em 1.2em; font-size: 0.88rem; }
 }
 /* 手机横屏矮屏一屏完整适配 */
@@ -119,7 +124,7 @@ svg { display: block; max-width: 100%; }
   .help-btn { width: 34px; height: 34px; }
   .main-wrap { gap: 0.45rem; }
   .canvas-wrap { padding: 0.35rem 0.6rem; }
-  .mode-btn { min-height: 34px; font-size: 0.8rem; }
+  .mode-btn, .luck-btn { min-height: 34px; font-size: 0.8rem; }
   .btn { min-height: 36px; font-size: 0.84rem; }
 }
 </style>
@@ -129,7 +134,7 @@ svg { display: block; max-width: 100%; }
   <header class="head-row">
     <div>
       <p class="kicker in">最不利原理 · 锁与钥匙配对</p>
-      <h1 class="in" style="--i:1" id="titleText">3 把钥匙 2 把锁，<span class="hl">至少</span>试几次能<span class="hl">保证</span><span class="hl">一一对应</span>？</h1>
+      <h1 class="in" style="--i:1" id="titleText">7 把钥匙 1 把锁，<span class="hl">至少</span>试几次能<span class="hl">保证</span><span class="hl">一一对应</span>？</h1>
     </div>
     <button class="help-btn in" style="--i:1" id="helpBtn" aria-label="教师使用说明" title="使用说明">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor"/></svg>
@@ -143,10 +148,17 @@ svg { display: block; max-width: 100%; }
 
     <section class="bottom-bar in" style="--i:3">
       <div class="mode-switch" role="group" aria-label="切换题目">
-        <button class="mode-btn on" id="btnMatch">3 钥匙 2 锁 · 一一对应</button>
+        <button class="mode-btn on" id="btnSimple">7 钥匙 1 锁 · 一一对应</button>
+        <button class="mode-btn" id="btnMatch">3 钥匙 2 锁 · 一一对应</button>
         <button class="mode-btn" id="btnOpen">5 钥匙 3 锁 · 全部打开</button>
       </div>
-      <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
+      <div class="btn-group">
+        <div class="mode-switch" role="group" aria-label="切换幸运与倒霉模式">
+          <button class="luck-btn on" id="luckyBtn">最幸运</button>
+          <button class="luck-btn" id="worstBtn">最倒霉</button>
+        </div>
+        <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
+      </div>
     </section>
   </main>
 </div>
@@ -167,14 +179,14 @@ svg { display: block; max-width: 100%; }
     <div class="guide-sec">
       <h3>操作与课堂节奏</h3>
       <ol class="guide-list">
-        <li><strong>试开操作</strong>：先点一把钥匙，再点一把挂锁即可试开（全程默认最倒霉判定）。</li>
-        <li><strong>留白提问（一一对应）</strong>：当某把锁只剩最后 1 把未试钥匙时，画面会停住不自动连线；引导学生推理后，亲手点连该钥匙与锁，弹出<strong>“不用试”</strong>且次数 +0。</li>
-        <li><strong>对比切换（全部打开）</strong>：点左下角切到第 2 题，最后 1 把钥匙必须亲手点开才弹起锁梁，且次数 +1。</li>
+        <li><strong>先看“最幸运”</strong>：默认在最幸运模式，点钥匙再点锁一试即开（2 次 / 3 次全搞定），反问“能保证每次都这么顺吗？”。</li>
+        <li><strong>再切“最倒霉”</strong>：试开到只剩最后 1 把未试钥匙时，锁身亮虚线临界框并停住留白；“一一对应”手动点连标<strong>“不用试 (+0次)”</strong>，“全部打开”亲手点开才弹起锁梁（+1次）。</li>
       </ol>
     </div>
     <div class="guide-sec">
       <h3>答案速查</h3>
       <ul class="guide-list num">
+        <li><strong>7 钥匙 1 锁 · 一一对应</strong>：6 次（最后 1 把不用试）</li>
         <li><strong>3 钥匙 2 锁 · 一一对应</strong>：2 + 1 = 3 次</li>
         <li><strong>5 钥匙 3 锁 · 全部打开</strong>：5 + 4 + 3 = 12 次</li>
       </ul>
@@ -220,11 +232,17 @@ function fx(el, name) { el.classList.remove(name); void el.offsetWidth; el.class
 <script>
 /* ========== 本页脚本：内容数据写在最上面，逻辑写在下面 ========== */
 const DEMO_CONFIG = {
-  // 两道对比题目配置
+  // 三道梯度对比题目配置
+  simple: {
+    keys: 7,
+    locks: 1,
+    needOpen: false, // 一一对应：前 6 把打不开后，最后 1 把不用试
+    titleHtml: '7 把钥匙 1 把锁，<span class="hl">至少</span>试几次能<span class="hl">保证</span><span class="hl">一一对应</span>？'
+  },
   match: {
     keys: 3,
     locks: 2,
-    needOpen: false, // 一一对应：剩最后 1 把未试钥匙时自动配对，无需再试
+    needOpen: false, // 一一对应：剩最后 1 把未试钥匙时手动连线配对，无需再试
     titleHtml: '3 把钥匙 2 把锁，<span class="hl">至少</span>试几次能<span class="hl">保证</span><span class="hl">一一对应</span>？'
   },
   open: {
@@ -235,7 +253,8 @@ const DEMO_CONFIG = {
   }
 };
 
-let sceneKey = 'match';   // 'match' | 'open'
+let sceneKey = 'simple';  // 'simple' | 'match' | 'open'
+let luckMode = 'lucky';   // 'lucky' 最幸运 | 'worst' 最倒霉
 let selectedKey = -1;     // 当前选中的钥匙编号
 let totalTries = 0;
 let locks = [];           // { id, tries, failedKeys: Set, matchedKey: -1, opened: false }
@@ -245,8 +264,11 @@ let popLockId = -1;
 
 const svg = document.getElementById('sceneSvg');
 const titleText = document.getElementById('titleText');
+const btnSimple = document.getElementById('btnSimple');
 const btnMatch = document.getElementById('btnMatch');
 const btnOpen = document.getElementById('btnOpen');
+const luckyBtn = document.getElementById('luckyBtn');
+const worstBtn = document.getElementById('worstBtn');
 const resetBtn = document.getElementById('resetBtn');
 
 function initScene(key) {
@@ -265,6 +287,7 @@ function initScene(key) {
     opened: false
   }));
   titleText.innerHTML = cfg.titleHtml;
+  btnSimple.classList.toggle('on', sceneKey === 'simple');
   btnMatch.classList.toggle('on', sceneKey === 'match');
   btnOpen.classList.toggle('on', sceneKey === 'open');
   render();
@@ -302,15 +325,13 @@ function drawKeySvg(cx, cy, idx, isSelected, isMatched, failedLockIds) {
 }
 
 /* 绘制一把挂锁（闭合 / 打开两种形态） */
-function drawLockSvg(cx, cy, lock, canClick) {
+function drawLockSvg(cx, cy, lock, canClick, isLastChance) {
   const isDone = lock.matchedKey !== -1;
   const isOpen = lock.opened;
   const bodyFill = isDone ? 'var(--accent)' : 'var(--surface-2)';
-  const bodyStroke = isDone ? 'var(--accent)' : (canClick ? 'var(--ink-2)' : 'var(--line)');
-  const textFill = isDone ? 'var(--accent-ink)' : 'var(--ink)';
-  const shackleStroke = isDone ? 'var(--accent)' : 'var(--ink-2)';
+  const bodyStroke = isDone || isLastChance ? 'var(--accent)' : (canClick ? 'var(--ink-2)' : 'var(--line)');
+  const shackleStroke = isDone || isLastChance ? 'var(--accent)' : 'var(--ink-2)';
 
-  // 锁梁：闭合在正上方，打开时向上抬起并向右旋开
   const shacklePath = isOpen
     ? `M${cx - 22} ${cy - 10} L${cx - 22} ${cy - 44} A22 22 0 0 1 ${cx + 22} ${cy - 44} L${cx + 22} ${cy - 28}`
     : `M${cx - 22} ${cy} L${cx - 22} ${cy - 26} A22 22 0 0 1 ${cx + 22} ${cy - 26} L${cx + 22} ${cy}`;
@@ -318,15 +339,12 @@ function drawLockSvg(cx, cy, lock, canClick) {
   return `
     <g id="lock_${lock.id}" class="lock-node ${canClick && !isDone ? 'tap-target' : ''}" data-lock="${lock.id}">
       <rect x="${cx - 60}" y="${cy - 54}" width="120" height="156" fill="transparent"/>
-      <!-- U 形锁梁 -->
+      ${isLastChance && !isDone ? `<rect x="${cx - 50}" y="${cy - 36}" width="100" height="108" rx="18" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="6 4"/>` : ''}
       <path d="${shacklePath}" fill="none" stroke="${shackleStroke}" stroke-width="6.5" stroke-linecap="round"/>
-      <!-- 锁身 -->
       <rect x="${cx - 42}" y="${cy - 4}" width="84" height="68" rx="14" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="2.5"/>
-      <!-- 锁孔图标 + 编号 -->
       <circle cx="${cx}" cy="${cy + 22}" r="7" fill="${isDone ? 'var(--accent-ink)' : 'var(--ink-3)'}"/>
       <rect x="${cx - 3}" y="${cy + 25}" width="6" height="16" rx="3" fill="${isDone ? 'var(--accent-ink)' : 'var(--ink-3)'}"/>
-      <!-- 锁的名称与已试次数 -->
-      <text x="${cx}" y="${cy + 88}" text-anchor="middle" fill="${isDone ? 'var(--accent)' : 'var(--ink)'}" font-size="17" font-weight="800">
+      <text x="${cx}" y="${cy + 88}" text-anchor="middle" fill="${isDone || isLastChance ? 'var(--accent)' : 'var(--ink)'}" font-size="17" font-weight="800">
         ${lock.id + 1} 号锁${isOpen ? '（已开）' : (isDone ? '（已配对）' : '')}
       </text>
       <text x="${cx}" y="${cy + 112}" text-anchor="middle" fill="var(--ink-2)" font-size="15" font-weight="700" class="num">
@@ -340,15 +358,18 @@ function render() {
   const cfg = DEMO_CONFIG[sceneKey];
   const allDone = locks.every(l => l.matchedKey !== -1);
 
+  luckyBtn.classList.toggle('on', luckMode === 'lucky');
+  worstBtn.classList.toggle('on', luckMode === 'worst');
+  worstBtn.classList.toggle('worst', luckMode === 'worst');
   resetBtn.style.display = totalTries > 0 || selectedKey !== -1 ? 'inline-flex' : 'none';
 
-  // 均匀排布上排钥匙与下排挂锁
-  const keyStartX = cfg.keys === 3 ? 280 : 160;
-  const keyStepX = cfg.keys === 3 ? 240 : 180;
+  // 均匀排布上排钥匙与下排挂锁（7 把钥匙时紧凑排在左侧 100..796，避开右上角累计牌）
+  const keyStartX = cfg.keys === 3 ? 280 : (cfg.keys === 5 ? 160 : 100);
+  const keyStepX = cfg.keys === 3 ? 240 : (cfg.keys === 5 ? 180 : 116);
   const keyY = 92;
 
-  const lockStartX = cfg.locks === 2 ? 360 : 240;
-  const lockStepX = cfg.locks === 2 ? 320 : 280;
+  const lockStartX = cfg.locks === 1 ? 520 : (cfg.locks === 2 ? 360 : 240);
+  const lockStepX = cfg.locks === 1 ? 0 : (cfg.locks === 2 ? 320 : 280);
   const lockY = 264;
 
   let html = '';
@@ -383,7 +404,12 @@ function render() {
   // 绘制下排挂锁
   locks.forEach(lock => {
     const cx = lockStartX + lock.id * lockStepX;
-    html += drawLockSvg(cx, lockY, lock, selectedKey !== -1);
+    let untried = 0;
+    for (let i = 0; i < cfg.keys; i++) {
+      if (keyMatchedTo[i] === -1 && !lock.failedKeys.has(i)) untried++;
+    }
+    const isLastChance = luckMode === 'worst' && lock.matchedKey === -1 && untried === 1;
+    html += drawLockSvg(cx, lockY, lock, selectedKey !== -1, isLastChance);
   });
 
   // 最顶层绘制“不用试”标签（悬空在每把锁上方，绝不被锁或连线遮挡）
@@ -399,14 +425,15 @@ function render() {
     `;
   });
 
-  // 全部完成后的简洁总结算式条
   if (allDone) {
+    const isLucky = luckMode === 'lucky';
     const parts = locks.map(l => l.tries).join(' + ');
+    const sumStr = locks.length === 1 ? `共试了：${totalTries} 次` : `共试了：${parts} = ${totalTries} 次`;
     html += `
       <g class="new-pop">
-        <rect x="290" y="384" width="460" height="40" rx="20" fill="var(--accent)"/>
-        <text x="520" y="410" text-anchor="middle" fill="var(--accent-ink)" font-size="19" font-weight="800" class="num">
-          共试了：${parts} = ${totalTries} 次
+        <rect x="290" y="384" width="460" height="40" rx="20" fill="${isLucky ? 'var(--surface-2)' : 'var(--accent)'}" stroke="${isLucky ? 'var(--line)' : 'none'}" stroke-width="1.5"/>
+        <text x="520" y="410" text-anchor="middle" fill="${isLucky ? 'var(--ink)' : 'var(--accent-ink)'}" font-size="19" font-weight="800" class="num">
+          ${isLucky ? `最幸运：只需 ${totalTries} 次` : sumStr}
         </text>
       </g>
     `;
@@ -464,6 +491,21 @@ function tryKeyOnLock(k, lid) {
     if (keyMatchedTo[i] === -1 && !lock.failedKeys.has(i)) availKeys.push(i);
   }
 
+  if (luckMode === 'lucky') {
+    // 最幸运模式：一试就开！
+    totalTries++;
+    lock.tries++;
+    lock.matchedKey = k;
+    lock.opened = true;
+    keyMatchedTo[k] = lid;
+    selectedKey = -1;
+    popLockId = lid;
+    const allDone = locks.every(l => l.matchedKey !== -1);
+    sfx(allDone ? 'win' : 'ok');
+    render();
+    return;
+  }
+
   if (cfg.needOpen) {
     // 全部打开模式：每一次都计次，直到试到最后 1 把未试钥匙才咔哒打开！
     totalTries++;
@@ -504,16 +546,36 @@ function tryKeyOnLock(k, lid) {
   render();
 }
 
+btnSimple.addEventListener('click', () => {
+  if (sceneKey === 'simple') return;
+  sfx('tap');
+  initScene('simple');
+});
+
 btnMatch.addEventListener('click', () => {
   if (sceneKey === 'match') return;
   sfx('tap');
-  initScene('match');
+  initScene('simple');
 });
 
 btnOpen.addEventListener('click', () => {
   if (sceneKey === 'open') return;
   sfx('tap');
   initScene('open');
+});
+
+luckyBtn.addEventListener('click', () => {
+  if (luckMode === 'lucky') return;
+  luckMode = 'lucky';
+  sfx('tap');
+  initScene(sceneKey);
+});
+
+worstBtn.addEventListener('click', () => {
+  if (luckMode === 'worst') return;
+  luckMode = 'worst';
+  sfx('tap');
+  initScene(sceneKey);
 });
 
 resetBtn.addEventListener('click', () => {
@@ -533,7 +595,7 @@ guideClose.addEventListener('click', () => { sfx('tap'); toggleGuide(false); });
 guideMask.addEventListener('click', e => { if (e.target === guideMask) toggleGuide(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && guideMask.classList.contains('open')) toggleGuide(false); });
 
-initScene('match');
+initScene('simple');
 </script>
 </body>
 </html>

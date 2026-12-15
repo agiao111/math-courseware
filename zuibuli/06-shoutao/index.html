@@ -95,6 +95,9 @@ svg { display: block; max-width: 100%; }
 .mode-switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); gap: 4px; flex-wrap: wrap; }
 .mode-btn { min-height: 44px; padding: 0 1.15em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
 .mode-btn.on { background: var(--accent); color: var(--accent-ink); }
+.luck-btn { min-height: 44px; padding: 0 1.05em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.luck-btn.on { background: var(--ink); color: var(--surface); }
+.luck-btn.on.worst { background: var(--accent); color: var(--accent-ink); }
 
 .box-tap { cursor: pointer; transform-box: fill-box; transform-origin: center center; transition: transform 0.14s ease; }
 .box-tap:hover { transform: scale(1.03); }
@@ -114,7 +117,7 @@ svg { display: block; max-width: 100%; }
   .canvas-wrap { padding: 0.4rem 0.5rem; border-radius: 0.9rem; }
   .bottom-bar { justify-content: center; gap: 0.55rem; min-height: auto; }
   .mode-switch { width: 100%; justify-content: center; }
-  .mode-btn { min-height: 38px; padding: 0 0.75em; font-size: 0.82rem; flex: 1 1 auto; }
+  .mode-btn, .luck-btn { min-height: 38px; padding: 0 0.75em; font-size: 0.82rem; flex: 1 1 auto; }
   .btn-group { width: 100%; justify-content: center; gap: 0.5rem; }
   .btn { min-height: 40px; padding: 0.35em 1.15em; font-size: 0.88rem; }
 }
@@ -126,7 +129,7 @@ svg { display: block; max-width: 100%; }
   .help-btn { width: 34px; height: 34px; }
   .main-wrap { gap: 0.45rem; }
   .canvas-wrap { padding: 0.35rem 0.6rem; }
-  .mode-btn { min-height: 34px; font-size: 0.8rem; }
+  .mode-btn, .luck-btn { min-height: 34px; font-size: 0.8rem; }
   .btn { min-height: 36px; font-size: 0.84rem; }
 }
 </style>
@@ -154,6 +157,10 @@ svg { display: block; max-width: 100%; }
         <button class="mode-btn" data-q="q2">(2) 一双红色手套</button>
       </div>
       <div class="btn-group">
+        <div class="mode-switch" role="group" aria-label="切换幸运与倒霉模式">
+          <button class="luck-btn on" id="luckyBtn">最幸运</button>
+          <button class="luck-btn" id="worstBtn">最倒霉</button>
+        </div>
         <button class="btn ghost" id="undoBtn" style="display:none;">撤回 1 只</button>
         <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
       </div>
@@ -176,15 +183,15 @@ svg { display: block; max-width: 100%; }
     <div class="guide-sec">
       <h3>操作与课堂节奏</h3>
       <ol class="guide-list">
-        <li><strong>点击左侧大箱子</strong>：每次按最倒霉顺序摸出 1 只手套，自动分入右侧“左手区 / 右手区”。</li>
-        <li><strong>两题对比</strong>：第 (1) 题先填满全部 6 只左手再出 1 只右手；第 (2) 题指定红色，先摸光白、蓝 8 只，再摸 2 只红左手，最后 +1 只红右手成双。</li>
+        <li><strong>先看“最幸运”</strong>：默认在最幸运模式，点 2 下直接摸出红左 + 红右成双，引出“2 只不能保证”。</li>
+        <li><strong>再切“最倒霉”</strong>：切到最倒霉模式逐只摸出；当箱子停在<strong>“差 1 只”</strong>临界态（右手区待破局空槽亮虚线框）时停顿提问，再点最后 1 下成双。</li>
       </ol>
     </div>
     <div class="guide-sec">
       <h3>答案速查</h3>
       <ul class="guide-list num">
         <li><strong>(1) 一双同色手套</strong>：2 + 2 + 2 + 1 = 7 只</li>
-        <li><strong>(2) 一双红色手套</strong>：4 + 4 + 2 + 1 = 11 只</li>
+        <li><strong>(2) 一双红色手套</strong>：2 + 4 + 4 + 1 = 11 只</li>
       </ul>
     </div>
   </div>
@@ -238,37 +245,46 @@ const DEMO_CONFIG = {
   questions: {
     q1: {
       titleHtml: '<span class="hl">至少</span>取出几只，才能<span class="hl">保证</span>一定有一双同色的手套？',
-      // 最不利：把 6 只左手全部摸光（红左2 + 白左2 + 蓝左2），再摸 1 只右手（红右）立刻成双！
+      luckySeq: [{ color: 'red', hand: 'L' }, { color: 'red', hand: 'R' }],
+      luckyFormula: '最幸运：只需 2 只',
+      // 最不利：6 只左手全部摸光 → 再摸 1 只右手立刻成双
       sequence: [
         { color: 'red',   hand: 'L' }, { color: 'red',   hand: 'L' },
         { color: 'white', hand: 'L' }, { color: 'white', hand: 'L' },
         { color: 'blue',  hand: 'L' }, { color: 'blue',  hand: 'L' },
         { color: 'red',   hand: 'R' }
       ],
+      nearColors: ['red', 'white', 'blue'],
       formula: '2 + 2 + 2 + 1 = 7 只',
       winColor: 'red'
     },
     q2: {
       titleHtml: '<span class="hl">至少</span>取出几只，才能<span class="hl">保证</span>一定能取到一双红色手套？',
-      // 最不利：先把白4只、蓝4只全摸光（8只）→ 再摸2只红左手（10只）→ 再摸1只红右手成双！
+      luckySeq: [{ color: 'red', hand: 'L' }, { color: 'red', hand: 'R' }],
+      luckyFormula: '最幸运：只需 2 只',
+      // 最不利：开局先摸出红左（只差 1 只红右！）→ 又来红左2 → 白4全摸光 → 蓝4全摸光（一直差1只红右）→ 第11只才摸出红右成双
       sequence: [
+        { color: 'red',   hand: 'L' }, { color: 'red',   hand: 'L' },
         { color: 'white', hand: 'L' }, { color: 'white', hand: 'L' }, { color: 'white', hand: 'R' }, { color: 'white', hand: 'R' },
         { color: 'blue',  hand: 'L' }, { color: 'blue',  hand: 'L' }, { color: 'blue',  hand: 'R' }, { color: 'blue',  hand: 'R' },
-        { color: 'red',   hand: 'L' }, { color: 'red',   hand: 'L' },
         { color: 'red',   hand: 'R' }
       ],
-      formula: '4 + 4 + 2 + 1 = 11 只',
+      nearColors: ['red'],
+      formula: '2 + 4 + 4 + 1 = 11 只',
       winColor: 'red'
     }
   }
 };
 
 let currentQ = 'q1';
+let luckMode = 'lucky'; // 'lucky' 最幸运 | 'worst' 最倒霉
 let step = 0;
 let animateNew = false;
 
 const svg = document.getElementById('sceneSvg');
 const titleText = document.getElementById('titleText');
+const luckyBtn = document.getElementById('luckyBtn');
+const worstBtn = document.getElementById('worstBtn');
 const undoBtn = document.getElementById('undoBtn');
 const resetBtn = document.getElementById('resetBtn');
 const modeBtns = [...document.querySelectorAll('.mode-btn')];
@@ -293,8 +309,10 @@ function drawGlove(cx, cy, colorCfg, hand, cls) {
 
 function render() {
   const q = DEMO_CONFIG.questions[currentQ];
-  const drawn = q.sequence.slice(0, step);
-  const done = step >= q.sequence.length;
+  const activeSeq = luckMode === 'lucky' ? q.luckySeq : q.sequence;
+  const drawn = activeSeq.slice(0, step);
+  const done = step >= activeSeq.length;
+  const isNearMiss = luckMode === 'worst' && step === activeSeq.length - 1;
   const remainTotal = DEMO_CONFIG.totalGloves - step;
   const lastItem = step > 0 ? drawn[step - 1] : null;
 
@@ -308,6 +326,9 @@ function render() {
 
   titleText.innerHTML = q.titleHtml;
   modeBtns.forEach(b => b.classList.toggle('on', b.dataset.q === currentQ));
+  luckyBtn.classList.toggle('on', luckMode === 'lucky');
+  worstBtn.classList.toggle('on', luckMode === 'worst');
+  worstBtn.classList.toggle('worst', luckMode === 'worst');
   undoBtn.style.display = step > 0 ? 'inline-flex' : 'none';
   resetBtn.style.display = step > 0 ? 'inline-flex' : 'none';
 
@@ -316,21 +337,20 @@ function render() {
   // 1. 左侧：不透明大箱子（点击摸出 1 只手套）
   const boxCx = 162;
   const boxCanTap = !done;
+  const boxStroke = done || isNearMiss ? 'var(--accent)' : 'var(--ink)';
+  const boxDash = isNearMiss ? '8 5' : 'none';
   html += `
     <g id="boxNode" class="${boxCanTap ? 'box-tap' : ''}">
-      <!-- 箱盖 -->
-      <rect x="${boxCx - 110}" y="96" width="220" height="32" rx="10" fill="var(--surface-2)" stroke="${done ? 'var(--accent)' : 'var(--ink)'}" stroke-width="${done ? 3 : 2.4}"/>
-      <!-- 顶部伸手口 -->
+      <rect x="${boxCx - 110}" y="96" width="220" height="32" rx="10" fill="var(--surface-2)" stroke="${boxStroke}" stroke-width="${done || isNearMiss ? 3 : 2.4}" stroke-dasharray="${boxDash}"/>
       <ellipse cx="${boxCx}" cy="112" rx="38" ry="7" fill="var(--bg)" stroke="var(--line)" stroke-width="1.5"/>
-      <!-- 箱身 -->
-      <rect x="${boxCx - 100}" y="124" width="200" height="174" rx="18" fill="var(--surface-2)" stroke="${done ? 'var(--accent)' : 'var(--ink)'}" stroke-width="${done ? 3 : 2.4}"/>
-      <text x="${boxCx}" y="206" text-anchor="middle" fill="${done ? 'var(--accent)' : 'var(--ink)'}" font-size="40" font-weight="800" class="num">
-        ${done ? '成双' : '?'}
+      <rect x="${boxCx - 100}" y="124" width="200" height="174" rx="18" fill="var(--surface-2)" stroke="${boxStroke}" stroke-width="${done || isNearMiss ? 3 : 2.4}" stroke-dasharray="${boxDash}"/>
+      <text x="${boxCx}" y="206" text-anchor="middle" fill="${done || isNearMiss ? 'var(--accent)' : 'var(--ink)'}" font-size="${isNearMiss ? 32 : 40}" font-weight="800" class="num">
+        ${done ? '成双' : (isNearMiss ? '差 1 只' : '?')}
       </text>
       <text x="${boxCx}" y="248" text-anchor="middle" fill="var(--ink-2)" font-size="16" font-weight="700" class="num">
         箱内剩 ${remainTotal} 只
       </text>
-      <text x="${boxCx}" y="276" text-anchor="middle" fill="var(--ink-3)" font-size="15" font-weight="700" class="num">
+      <text x="${boxCx}" y="276" text-anchor="middle" fill="${isNearMiss ? 'var(--accent)' : 'var(--ink-3)'}" font-size="15" font-weight="700" class="num">
         已取 ${step} 只
       </text>
     </g>
@@ -344,7 +364,7 @@ function render() {
 
   html += `
     <text x="566" y="48" text-anchor="middle" fill="var(--ink)" font-size="18" font-weight="800">左手区</text>
-    <text x="814" y="48" text-anchor="middle" fill="var(--ink)" font-size="18" font-weight="800">右手区</text>
+    <text x="814" y="48" text-anchor="middle" fill="${isNearMiss ? 'var(--accent)' : 'var(--ink)'}" font-size="18" font-weight="800">右手区</text>
     <line x1="${divX}" y1="34" x2="${divX}" y2="346" stroke="var(--line)" stroke-width="2" stroke-dasharray="6 5"/>
   `;
 
@@ -354,16 +374,16 @@ function render() {
     const lCnt = counts[col.key].L;
     const rCnt = counts[col.key].R;
     const isWinRow = done && col.key === q.winColor;
+    const isNearRow = isNearMiss && q.nearColors.includes(col.key);
 
     html += `
-      <rect x="344" y="${cy - 38}" width="664" height="76" rx="16" fill="${isWinRow ? 'var(--bg)' : 'var(--surface)'}" stroke="${isWinRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isWinRow ? 2.8 : 1.5}"/>
-      <text x="410" y="${cy + 7}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink)'}" font-size="18" font-weight="800">${col.name}</text>
-      <text x="954" y="${cy + 7}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink-2)'}" font-size="15" font-weight="800" class="num">
+      <rect x="344" y="${cy - 38}" width="664" height="76" rx="16" fill="${isWinRow ? 'var(--bg)' : 'var(--surface)'}" stroke="${isWinRow || isNearRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isWinRow ? 2.8 : (isNearRow ? 2 : 1.5)}" stroke-dasharray="${isNearRow ? '6 4' : 'none'}"/>
+      <text x="410" y="${cy + 7}" text-anchor="middle" fill="${isWinRow || isNearRow ? 'var(--accent)' : 'var(--ink)'}" font-size="18" font-weight="800">${col.name}</text>
+      <text x="954" y="${cy + 7}" text-anchor="middle" fill="${isWinRow || isNearRow ? 'var(--accent)' : 'var(--ink-2)'}" font-size="15" font-weight="800" class="num">
         ${lCnt}左 ${rCnt}右
       </text>
     `;
 
-    // 左手区 2 槽
     for (let i = 0; i < 2; i++) {
       const cx = leftSlotsX[i];
       if (i < lCnt) {
@@ -374,18 +394,19 @@ function render() {
       }
     }
 
-    // 右手区 2 槽
     for (let i = 0; i < 2; i++) {
       const cx = rightSlotsX[i];
       if (i < rCnt) {
         const isLatest = animateNew && lastItem && lastItem.color === col.key && lastItem.hand === 'R' && i === rCnt - 1;
         html += drawGlove(cx, cy, col, 'R', isLatest ? 'glove-pop' : '');
+      } else if (isNearRow && i === 0) {
+        // 临界态：右手第 1 槽亮起虚线框，突出“只差 1 只右手！”
+        html += `<rect x="${cx - 24}" y="${cy - 26}" width="48" height="52" rx="11" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-dasharray="5 4"/>`;
       } else {
         html += `<rect x="${cx - 22}" y="${cy - 24}" width="44" height="48" rx="10" fill="none" stroke="var(--line)" stroke-width="1.6" stroke-dasharray="4 4"/>`;
       }
     }
 
-    // 达成时用小徽章标出“1 双成对！”
     if (isWinRow) {
       html += `
         <g class="new-pop">
@@ -398,11 +419,12 @@ function render() {
 
   // 4. 达成后底部简洁算式条
   if (done) {
+    const isLucky = luckMode === 'lucky';
     html += `
       <g class="new-pop">
-        <rect x="410" y="366" width="520" height="46" rx="23" fill="var(--accent)"/>
-        <text x="670" y="396" text-anchor="middle" fill="var(--accent-ink)" font-size="21" font-weight="800" class="num">
-          至少取出：${q.formula}
+        <rect x="410" y="366" width="520" height="46" rx="23" fill="${isLucky ? 'var(--ink)' : 'var(--accent)'}"/>
+        <text x="670" y="396" text-anchor="middle" fill="${isLucky ? 'var(--surface)' : 'var(--accent-ink)'}" font-size="21" font-weight="800" class="num">
+          ${isLucky ? q.luckyFormula : '至少取出：' + q.formula}
         </text>
       </g>
     `;
@@ -416,11 +438,31 @@ function render() {
     boxEl.addEventListener('click', () => {
       step++;
       animateNew = true;
-      sfx(step >= q.sequence.length ? 'win' : 'tap');
+      const reachedEnd = step >= activeSeq.length;
+      const hitNear = luckMode === 'worst' && step === activeSeq.length - 1;
+      sfx(reachedEnd ? 'win' : (hitNear ? 'ok' : 'tap'));
       render();
     });
   }
 }
+
+luckyBtn.addEventListener('click', () => {
+  if (luckMode === 'lucky') return;
+  luckMode = 'lucky';
+  step = 0;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
+
+worstBtn.addEventListener('click', () => {
+  if (luckMode === 'worst') return;
+  luckMode = 'worst';
+  step = 0;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
 
 modeBtns.forEach(btn => {
   btn.addEventListener('click', () => {

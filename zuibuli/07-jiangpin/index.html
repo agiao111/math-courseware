@@ -154,8 +154,9 @@ svg { display: block; max-width: 100%; }
         <button class="btn ghost" id="undoBtn" style="display:none;">撤回一步</button>
         <button class="btn ghost" id="resetBtn" style="display:none;">重置本组</button>
       </div>
-      <div class="mode-switch" role="group" aria-label="切换卡住的奖品">
-        <button class="mode-btn on" data-case="toy">卡毛绒玩具</button>
+      <div class="mode-switch" role="group" aria-label="切换演示模式">
+        <button class="mode-btn on" data-case="lucky">最幸运</button>
+        <button class="mode-btn" data-case="toy">卡毛绒玩具</button>
         <button class="mode-btn" data-case="scope">卡显微镜</button>
         <button class="mode-btn" data-case="bike">卡自行车</button>
       </div>
@@ -179,9 +180,9 @@ svg { display: block; max-width: 100%; }
     <div class="guide-sec">
       <h3>操作与课堂节奏</h3>
       <ol class="guide-list">
-        <li><strong>切换卡法</strong>：点右下角或顶部三格，依次演示“卡毛绒玩具 / 卡显微镜 / 卡自行车”。</li>
-        <li><strong>分拍抽卡</strong>：反复点击左下角<strong>“抽卡”</strong>，会清晰拆出“先换到某奖品 ✓”与“同色剩余全浪费（斜纹区）”两拍，最后一拍点<strong>“再抽 1 张 (+1)”</strong>破局。</li>
-        <li><strong>统一比较</strong>：三组全部走完后，顶部并排展示 199 / 200 / 201，底部自动汇总最终答案。</li>
+        <li><strong>先看“最幸运”</strong>：默认在最幸运模式，点 3 下抽卡刚好抽出 51 + 34 + 5 = 90 张，零浪费直接换齐三件奖品。</li>
+        <li><strong>再切三种“最倒霉”卡法</strong>：点右下角或顶部三格，分拍演示“先换到奖品 ✓ → 浪费剩余废卡（斜纹区） → 卡在差 1 张临界态 → 点 +1 破局”。</li>
+        <li><strong>统一比较</strong>：三组卡法走完后，顶部并排展示 199 / 200 / 201，底部汇总最终答案 201 张。</li>
       </ol>
     </div>
     <div class="guide-sec">
@@ -249,6 +250,18 @@ const PRIZE_META = {
 // wasteFrom: [0,0,0,0] 若 >0 表示该柱从该值往上到当前值为“浪费区”
 // earned: [key, ...] 该拍结束时，每根柱子对应的已换奖品
 const CASE_SCRIPTS = {
+  lucky: {
+    key: 'lucky',
+    name: '最幸运',
+    isLucky: true,
+    finalNum: 90,
+    finalExpr: '最幸运：51 + 34 + 5 = 90 张',
+    steps: [
+      { vals: [51, 0, 0, 0],  wasteFrom: [0, 0, 0, 0], earned: ['bike', '', '', ''] },
+      { vals: [51, 34, 0, 0], wasteFrom: [0, 0, 0, 0], earned: ['bike', 'scope', '', ''] },
+      { vals: [51, 34, 5, 0], wasteFrom: [0, 0, 0, 0], earned: ['bike', 'scope', 'toy', ''], isFinal: true }
+    ]
+  },
   toy: {
     key: 'toy',
     name: '毛绒玩具',
@@ -287,7 +300,7 @@ const CASE_SCRIPTS = {
   }
 };
 
-let activeCase = 'toy';
+let activeCase = 'lucky';
 let stepIdx = 0; // 0 表示空柱初始状态，1..steps.length 表示已执行到第几拍
 let doneCases = { toy: false, scope: false, bike: false };
 
@@ -330,7 +343,7 @@ function render() {
   const script = CASE_SCRIPTS[activeCase];
   const curState = stepIdx > 0 ? script.steps[stepIdx - 1] : null;
   const isFinished = stepIdx >= script.steps.length;
-  const isNextFinal = stepIdx === script.steps.length - 1;
+  const isNextFinal = !script.isLucky && stepIdx === script.steps.length - 1;
   const allThreeDone = doneCases.toy && doneCases.scope && doneCases.bike;
 
   const vals = curState ? curState.vals : [0, 0, 0, 0];
@@ -382,11 +395,11 @@ function render() {
     `;
   });
 
-  // 右上角当前已抽总张数牌
+  // 右上角当前已抽总张数牌（临界态突出“差 1 张”）
   html += `
     <g>
-      <rect x="854" y="14" width="156" height="46" rx="23" fill="var(--bg)" stroke="${isFinished ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isFinished ? 2 : 1.5}"/>
-      <text x="932" y="43" text-anchor="middle" fill="${isFinished ? 'var(--accent)' : 'var(--ink)'}" font-size="17" font-weight="800" class="num">已抽 ${curSum} 张</text>
+      <rect x="854" y="14" width="156" height="46" rx="23" fill="var(--bg)" stroke="${isFinished || isNextFinal ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isFinished || isNextFinal ? 2.2 : 1.5}" stroke-dasharray="${isNextFinal ? '6 4' : 'none'}"/>
+      <text x="932" y="43" text-anchor="middle" fill="${isFinished || isNextFinal ? 'var(--accent)' : 'var(--ink)'}" font-size="17" font-weight="800" class="num">${isNextFinal ? curSum + ' 张 · 差1张' : '已抽 ' + curSum + ' 张'}</text>
     </g>
   `;
 
@@ -496,7 +509,7 @@ function render() {
   });
 
   // 5. 底部算式与统一比较条
-  if (allThreeDone && isFinished) {
+  if (allThreeDone && isFinished && !script.isLucky) {
     html += `
       <g class="new-pop">
         <rect x="190" y="378" width="660" height="44" rx="22" fill="var(--accent)"/>
@@ -506,11 +519,12 @@ function render() {
       </g>
     `;
   } else if (isFinished) {
+    const isLucky = !!script.isLucky;
     html += `
       <g class="new-pop">
-        <rect x="230" y="378" width="580" height="44" rx="22" fill="var(--accent)"/>
-        <text x="520" y="407" text-anchor="middle" fill="var(--accent-ink)" font-size="19" font-weight="800" class="num">
-          ${script.name}破局：${script.finalExpr}
+        <rect x="230" y="378" width="580" height="44" rx="22" fill="${isLucky ? 'var(--ink)' : 'var(--accent)'}"/>
+        <text x="520" y="407" text-anchor="middle" fill="${isLucky ? 'var(--surface)' : 'var(--accent-ink)'}" font-size="19" font-weight="800" class="num">
+          ${isLucky ? script.finalExpr : script.name + '破局：' + script.finalExpr}
         </text>
       </g>
     `;
@@ -536,7 +550,7 @@ drawBtn.addEventListener('click', () => {
   if (stepIdx >= script.steps.length) return;
   stepIdx++;
   if (stepIdx >= script.steps.length) {
-    doneCases[activeCase] = true;
+    if (!script.isLucky) doneCases[activeCase] = true;
     sfx('win');
   } else {
     sfx('ok');

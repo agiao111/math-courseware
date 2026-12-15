@@ -97,6 +97,9 @@ svg { display: block; max-width: 100%; }
 .mode-switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); gap: 4px; flex-wrap: wrap; }
 .mode-btn { min-height: 44px; padding: 0 1.05em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
 .mode-btn.on { background: var(--accent); color: var(--accent-ink); }
+.luck-btn { min-height: 44px; padding: 0 1.05em; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-weight: 700; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.luck-btn.on { background: var(--ink); color: var(--surface); }
+.luck-btn.on.worst { background: var(--accent); color: var(--accent-ink); }
 
 .bag-tap { cursor: pointer; transform-box: fill-box; transform-origin: center center; transition: transform 0.14s ease; }
 .bag-tap:hover { transform: scale(1.03); }
@@ -116,7 +119,7 @@ svg { display: block; max-width: 100%; }
   .canvas-wrap { padding: 0.4rem 0.5rem; border-radius: 0.9rem; }
   .bottom-bar { justify-content: center; gap: 0.55rem; min-height: auto; }
   .mode-switch { width: 100%; justify-content: center; }
-  .mode-btn { min-height: 36px; padding: 0 0.55em; font-size: 0.78rem; flex: 1 1 auto; }
+  .mode-btn, .luck-btn { min-height: 36px; padding: 0 0.55em; font-size: 0.78rem; flex: 1 1 auto; }
   .btn-group { width: 100%; justify-content: center; gap: 0.5rem; }
   .btn { min-height: 40px; padding: 0.35em 1.15em; font-size: 0.88rem; }
 }
@@ -128,7 +131,7 @@ svg { display: block; max-width: 100%; }
   .help-btn { width: 34px; height: 34px; }
   .main-wrap { gap: 0.45rem; }
   .canvas-wrap { padding: 0.35rem 0.6rem; }
-  .mode-btn { min-height: 34px; font-size: 0.78rem; }
+  .mode-btn, .luck-btn { min-height: 34px; font-size: 0.78rem; }
   .btn { min-height: 36px; font-size: 0.84rem; }
 }
 </style>
@@ -158,6 +161,10 @@ svg { display: block; max-width: 100%; }
         <button class="mode-btn" data-q="q4">(4) 2 双不同色</button>
       </div>
       <div class="btn-group">
+        <div class="mode-switch" role="group" aria-label="切换幸运与倒霉模式">
+          <button class="luck-btn on" id="luckyBtn">最幸运</button>
+          <button class="luck-btn" id="worstBtn">最倒霉</button>
+        </div>
         <button class="btn ghost" id="undoBtn" style="display:none;">撤回 1 只</button>
         <button class="btn ghost" id="resetBtn" style="display:none;">重新开始</button>
       </div>
@@ -180,8 +187,8 @@ svg { display: block; max-width: 100%; }
     <div class="guide-sec">
       <h3>操作与课堂节奏</h3>
       <ol class="guide-list">
-        <li><strong>点击左侧大袋子</strong>：始终按最不利顺序摸出 1 只袜子，每满 2 只自动圈成一双。</li>
-        <li><strong>重点对比</strong>：第 (2) 题注意第 3 只黄袜仍只有 1 双；第 (3) 题注意先把凑不够 4 只的黑 1、红 3 摸空；第 (4) 题注意把最多的黄 9 全摸空。</li>
+        <li><strong>先看“最幸运”</strong>：默认在最幸运模式，点左侧大袋子几下就凑齐，引出提问“运气好能算保证吗？”。</li>
+        <li><strong>再切“最倒霉”</strong>：切到最倒霉模式后逐只摸出；当画面停在<strong>“差 1 只”</strong>临界态（待破局空槽亮虚线圈）时停顿提问，再点最后 1 下破局。</li>
       </ol>
     </div>
     <div class="guide-sec">
@@ -189,7 +196,7 @@ svg { display: block; max-width: 100%; }
       <ul class="guide-list num">
         <li><strong>(1) 1 双</strong>：1 + 1 + 1 + 1 + 1 + 1 = 6 只</li>
         <li><strong>(2) 2 双</strong>：3 + 1 + 1 + 1 + 1 + 1 = 8 只</li>
-        <li><strong>(3) 2 双同色</strong>：1 + 3 + 3 + 3 + 3 + 1 = 14 只</li>
+        <li><strong>(3) 2 双同色</strong>：3 + 3 + 3 + 3 + 1 + 1 = 14 只</li>
         <li><strong>(4) 2 双不同色</strong>：9 + 1 + 1 + 1 + 1 + 1 = 14 只</li>
       </ul>
     </div>
@@ -246,40 +253,56 @@ const DEMO_CONFIG = {
   questions: {
     q1: {
       titleHtml: '<span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 1 双袜子？',
+      luckySeq: ['yellow', 'yellow'],
+      luckyFormula: '最幸运：只需 2 只',
+      luckyWinColors: ['yellow'],
       // 最不利：黄1 绿1 白1 红1 黑1（5只不成双）+ 1只黄 = 6只
       sequence: ['yellow', 'green', 'white', 'red', 'black', 'yellow'],
+      nearColors: ['yellow', 'green', 'white', 'red'],
       formula: '1 + 1 + 1 + 1 + 1 + 1 = 6 只',
       winColors: ['yellow']
     },
     q2: {
       titleHtml: '<span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 2 双袜子？',
-      // 最不利：黄1 绿1 白1 红1 黑1 → 再出黄2(凑成1双) → 再出黄3(仍只有1双！) → 再出绿2(凑成第2双) = 8只
-      sequence: ['yellow', 'green', 'white', 'red', 'black', 'yellow', 'yellow', 'green'],
+      luckySeq: ['yellow', 'yellow', 'green', 'green'],
+      luckyFormula: '最幸运：只需 4 只',
+      luckyWinColors: ['yellow', 'green'],
+      // 最不利：开局先摸出 1 双 + 1 只黄（黄3，只差一步！）→ 偏偏接连摸出绿1、白1、红1、黑1（一直差一步）→ 第8只才凑出第2双
+      sequence: ['yellow', 'yellow', 'yellow', 'green', 'white', 'red', 'black', 'green'],
+      nearColors: ['yellow', 'green', 'white', 'red'],
       formula: '3 + 1 + 1 + 1 + 1 + 1 = 8 只',
       winColors: ['yellow', 'green']
     },
     q3: {
       titleHtml: '<span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 2 双同色的袜子？',
-      // 最不利：黑1(摸空) + 红3(摸空，凑不到4只) + 黄3 + 绿3 + 白3 = 13只，再 + 1只黄(满4只=2双同色) = 14只
+      luckySeq: ['yellow', 'yellow', 'yellow', 'yellow'],
+      luckyFormula: '最幸运：只需 4 只',
+      luckyWinColors: ['yellow'],
+      // 最不利：开局先摸出同色 1 双 + 1 只黄（黄3，只差一步！）→ 偏偏接连摸出绿3、白3、红3(摸空)、黑1(摸空) → 第14只才凑出第2双同色
       sequence: [
-        'black',
-        'red', 'red', 'red',
         'yellow', 'yellow', 'yellow',
         'green', 'green', 'green',
         'white', 'white', 'white',
+        'red', 'red', 'red',
+        'black',
         'yellow'
       ],
-      formula: '1 + 3 + 3 + 3 + 3 + 1 = 14 只',
+      nearColors: ['yellow', 'green', 'white'],
+      formula: '3 + 3 + 3 + 3 + 1 + 1 = 14 只',
       winColors: ['yellow']
     },
     q4: {
       titleHtml: '<span class="hl">至少</span>摸出几只，才能<span class="hl">保证</span>凑出 2 双不同色的袜子？',
-      // 最不利：把最多的黄9全摸光 + 黑1(凑不出双) + 绿1 + 白1 + 红1 = 13只，再 + 1只绿(凑出第2双不同色) = 14只
+      luckySeq: ['yellow', 'yellow', 'green', 'green'],
+      luckyFormula: '最幸运：只需 4 只',
+      luckyWinColors: ['yellow', 'green'],
+      // 最不利：黄9 + 黑1 + 绿1 + 白1 + 红1 = 13只，再 + 1只绿 = 14只
       sequence: [
         'yellow', 'yellow', 'yellow', 'yellow', 'yellow', 'yellow', 'yellow', 'yellow', 'yellow',
         'black', 'green', 'white', 'red',
         'green'
       ],
+      nearColors: ['green', 'white', 'red'],
       formula: '9 + 1 + 1 + 1 + 1 + 1 = 14 只',
       winColors: ['yellow', 'green']
     }
@@ -287,11 +310,14 @@ const DEMO_CONFIG = {
 };
 
 let currentQ = 'q1';
+let luckMode = 'lucky'; // 'lucky' 最幸运 | 'worst' 最倒霉
 let step = 0;
 let animateNew = false;
 
 const svg = document.getElementById('sceneSvg');
 const titleText = document.getElementById('titleText');
+const luckyBtn = document.getElementById('luckyBtn');
+const worstBtn = document.getElementById('worstBtn');
 const undoBtn = document.getElementById('undoBtn');
 const resetBtn = document.getElementById('resetBtn');
 const modeBtns = [...document.querySelectorAll('.mode-btn')];
@@ -310,8 +336,11 @@ function drawSock(cx, cy, colorCfg, cls) {
 
 function render() {
   const q = DEMO_CONFIG.questions[currentQ];
-  const drawn = q.sequence.slice(0, step);
-  const done = step >= q.sequence.length;
+  const activeSeq = luckMode === 'lucky' ? q.luckySeq : q.sequence;
+  const activeWinColors = luckMode === 'lucky' ? q.luckyWinColors : q.winColors;
+  const drawn = activeSeq.slice(0, step);
+  const done = step >= activeSeq.length;
+  const isNearMiss = luckMode === 'worst' && step === activeSeq.length - 1;
   const counts = { yellow: 0, green: 0, white: 0, red: 0, black: 0 };
   drawn.forEach(c => counts[c]++);
   const remainTotal = DEMO_CONFIG.totalSocks - step;
@@ -319,6 +348,9 @@ function render() {
 
   titleText.innerHTML = q.titleHtml;
   modeBtns.forEach(b => b.classList.toggle('on', b.dataset.q === currentQ));
+  luckyBtn.classList.toggle('on', luckMode === 'lucky');
+  worstBtn.classList.toggle('on', luckMode === 'worst');
+  worstBtn.classList.toggle('worst', luckMode === 'worst');
   undoBtn.style.display = step > 0 ? 'inline-flex' : 'none';
   resetBtn.style.display = step > 0 ? 'inline-flex' : 'none';
 
@@ -327,18 +359,20 @@ function render() {
   // 1. 左侧：不透明摸袜子大袋子
   const bagCx = 152;
   const bagCanTap = !done;
+  const bagStroke = done || isNearMiss ? 'var(--accent)' : 'var(--ink)';
+  const bagDash = isNearMiss ? '8 5' : 'none';
   html += `
     <g id="bagNode" class="${bagCanTap ? 'bag-tap' : ''}">
       <path d="M${bagCx - 50} 76 L${bagCx - 36} 106 L${bagCx + 36} 106 L${bagCx + 50} 76 Q${bagCx} 90 ${bagCx - 50} 76 Z" fill="var(--surface-2)" stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round"/>
       <rect x="${bagCx - 42}" y="100" width="84" height="14" rx="7" fill="var(--accent)"/>
-      <path d="M${bagCx - 40} 114 C${bagCx - 110} 142 ${bagCx - 116} 276 ${bagCx - 80} 314 C${bagCx - 52} 340 ${bagCx + 52} 340 ${bagCx + 80} 314 C${bagCx + 116} 276 ${bagCx + 110} 142 ${bagCx + 40} 114 Z" fill="var(--surface-2)" stroke="${done ? 'var(--accent)' : 'var(--ink)'}" stroke-width="${done ? 3.2 : 2.6}"/>
-      <text x="${bagCx}" y="206" text-anchor="middle" fill="${done ? 'var(--accent)' : 'var(--ink)'}" font-size="40" font-weight="800" class="num">
-        ${done ? '达成' : '?'}
+      <path d="M${bagCx - 40} 114 C${bagCx - 110} 142 ${bagCx - 116} 276 ${bagCx - 80} 314 C${bagCx - 52} 340 ${bagCx + 52} 340 ${bagCx + 80} 314 C${bagCx + 116} 276 ${bagCx + 110} 142 ${bagCx + 40} 114 Z" fill="var(--surface-2)" stroke="${bagStroke}" stroke-width="${done || isNearMiss ? 3.2 : 2.6}" stroke-dasharray="${bagDash}"/>
+      <text x="${bagCx}" y="206" text-anchor="middle" fill="${done || isNearMiss ? 'var(--accent)' : 'var(--ink)'}" font-size="${isNearMiss ? 32 : 40}" font-weight="800" class="num">
+        ${done ? '达成' : (isNearMiss ? '差 1 只' : '?')}
       </text>
       <text x="${bagCx}" y="250" text-anchor="middle" fill="var(--ink-2)" font-size="16" font-weight="700" class="num">
         袋内剩 ${remainTotal} 只
       </text>
-      <text x="${bagCx}" y="280" text-anchor="middle" fill="var(--ink-3)" font-size="15" font-weight="700" class="num">
+      <text x="${bagCx}" y="280" text-anchor="middle" fill="${isNearMiss ? 'var(--accent)' : 'var(--ink-3)'}" font-size="15" font-weight="700" class="num">
         已摸 ${step} 只
       </text>
     </g>
@@ -353,44 +387,44 @@ function render() {
     const cy = rowYs[rIdx];
     const cnt = counts[col.key];
     const pairs = Math.floor(cnt / 2);
-    const isWinRow = done && q.winColors.includes(col.key);
+    const isWinRow = done && activeWinColors.includes(col.key);
+    const isNearRow = isNearMiss && q.nearColors.includes(col.key);
 
-    // 行背景框
     html += `
-      <rect x="312" y="${cy - 26}" width="700" height="52" rx="14" fill="${isWinRow ? 'var(--bg)' : 'var(--surface)'}" stroke="${isWinRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isWinRow ? 2.6 : 1.5}"/>
-      <!-- 颜色名称 -->
-      <text x="356" y="${cy + 6}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink)'}" font-size="16" font-weight="800">${col.name}</text>
-      <!-- 右侧计数与成双徽章 -->
-      <text x="954" y="${cy + 6}" text-anchor="middle" fill="${isWinRow ? 'var(--accent)' : 'var(--ink-2)'}" font-size="15" font-weight="800" class="num">
+      <rect x="312" y="${cy - 26}" width="700" height="52" rx="14" fill="${isWinRow ? 'var(--bg)' : 'var(--surface)'}" stroke="${isWinRow || isNearRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="${isWinRow ? 2.6 : (isNearRow ? 2 : 1.5)}" stroke-dasharray="${isNearRow ? '6 4' : 'none'}"/>
+      <text x="356" y="${cy + 6}" text-anchor="middle" fill="${isWinRow || isNearRow ? 'var(--accent)' : 'var(--ink)'}" font-size="16" font-weight="800">${col.name}</text>
+      <text x="954" y="${cy + 6}" text-anchor="middle" fill="${isWinRow || isNearRow ? 'var(--accent)' : 'var(--ink-2)'}" font-size="15" font-weight="800" class="num">
         ${cnt}/${col.total}${pairs > 0 ? ` (${pairs}双)` : ''}
       </text>
     `;
 
-    // 成双底框（每 2 只同色袜子用一个圆角框圈在一起，直观数“双”）
     for (let p = 0; p < pairs; p++) {
       const xLeft = slotStartX + p * 2 * slotStepX - 24;
       html += `<rect x="${xLeft}" y="${cy - 21}" width="${slotStepX + 46}" height="42" rx="10" fill="var(--surface-2)" stroke="${isWinRow ? 'var(--accent)' : 'var(--line)'}" stroke-width="1.6"/>`;
     }
 
-    // 袜子槽位（按该颜色实际总数画出对应数量的槽位，一眼看出黑只有1只、红只有3只！）
     for (let i = 0; i < col.total; i++) {
       const cx = slotStartX + i * slotStepX;
       if (i < cnt) {
         const isLatest = animateNew && col.key === lastColor && i === cnt - 1;
         html += drawSock(cx, cy, col, isLatest ? 'sock-pop' : '');
+      } else if (isNearRow && i === cnt) {
+        // 临界态：刚好差这 1 只就能成功！用强调色虚线圈醒目标出
+        html += `<circle cx="${cx}" cy="${cy}" r="13" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="4 3"/>`;
       } else {
         html += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="var(--line)" stroke-width="1.6" stroke-dasharray="3 3"/>`;
       }
     }
   });
 
-  // 3. 达成后的简洁算式条
+  // 3. 达成后的简洁算式条（区分最幸运 vs 最倒霉）
   if (done) {
+    const isLucky = luckMode === 'lucky';
     html += `
       <g class="new-pop">
-        <rect x="372" y="366" width="560" height="46" rx="23" fill="var(--accent)"/>
-        <text x="652" y="396" text-anchor="middle" fill="var(--accent-ink)" font-size="21" font-weight="800" class="num">
-          至少摸出：${q.formula}
+        <rect x="372" y="366" width="560" height="46" rx="23" fill="${isLucky ? 'var(--ink)' : 'var(--accent)'}"/>
+        <text x="652" y="396" text-anchor="middle" fill="${isLucky ? 'var(--surface)' : 'var(--accent-ink)'}" font-size="21" font-weight="800" class="num">
+          ${isLucky ? q.luckyFormula : '至少摸出：' + q.formula}
         </text>
       </g>
     `;
@@ -404,11 +438,31 @@ function render() {
     bagEl.addEventListener('click', () => {
       step++;
       animateNew = true;
-      sfx(step >= q.sequence.length ? 'win' : 'tap');
+      const reachedEnd = step >= activeSeq.length;
+      const hitNear = luckMode === 'worst' && step === activeSeq.length - 1;
+      sfx(reachedEnd ? 'win' : (hitNear ? 'ok' : 'tap'));
       render();
     });
   }
 }
+
+luckyBtn.addEventListener('click', () => {
+  if (luckMode === 'lucky') return;
+  luckMode = 'lucky';
+  step = 0;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
+
+worstBtn.addEventListener('click', () => {
+  if (luckMode === 'worst') return;
+  luckMode = 'worst';
+  step = 0;
+  animateNew = false;
+  sfx('tap');
+  render();
+});
 
 modeBtns.forEach(btn => {
   btn.addEventListener('click', () => {
