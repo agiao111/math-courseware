@@ -354,6 +354,39 @@ function drawLockSvg(cx, cy, lock, canClick, isLastChance) {
   `;
 }
 
+/* 二分图合法匹配校验：检查排除 (forbidKey, forbidLock) 后，剩余未配对的锁是否仍存在完整的一一对应方案 */
+function hasValidMatching(forbidKey = -1, forbidLock = -1) {
+  const cfg = DEMO_CONFIG[sceneKey];
+  const openLocks = locks.filter(l => l.matchedKey === -1);
+  const usedKeys = new Set();
+
+  function dfs(idx) {
+    if (idx === openLocks.length) return true;
+    const lock = openLocks[idx];
+    for (let k = 0; k < cfg.keys; k++) {
+      if (keyMatchedTo[k] !== -1 || usedKeys.has(k)) continue;
+      if (lock.failedKeys.has(k)) continue;
+      if (k === forbidKey && lock.id === forbidLock) continue;
+      usedKeys.add(k);
+      if (dfs(idx + 1)) return true;
+      usedKeys.delete(k);
+    }
+    return false;
+  }
+  return dfs(0);
+}
+
+/* 判断某把未配对的锁是否已经只剩唯一必然对应的钥匙（数学上不可再失败） */
+function getForcedKeyForLock(lock) {
+  if (lock.matchedKey !== -1) return -1;
+  const cfg = DEMO_CONFIG[sceneKey];
+  for (let k = 0; k < cfg.keys; k++) {
+    if (keyMatchedTo[k] !== -1 || lock.failedKeys.has(k)) continue;
+    if (!hasValidMatching(k, lock.id)) return k;
+  }
+  return -1;
+}
+
 function render() {
   const cfg = DEMO_CONFIG[sceneKey];
   const allDone = locks.every(l => l.matchedKey !== -1);
@@ -404,11 +437,7 @@ function render() {
   // 绘制下排挂锁
   locks.forEach(lock => {
     const cx = lockStartX + lock.id * lockStepX;
-    let untried = 0;
-    for (let i = 0; i < cfg.keys; i++) {
-      if (keyMatchedTo[i] === -1 && !lock.failedKeys.has(i)) untried++;
-    }
-    const isLastChance = luckMode === 'worst' && lock.matchedKey === -1 && untried === 1;
+    const isLastChance = luckMode === 'worst' && lock.matchedKey === -1 && getForcedKeyForLock(lock) !== -1;
     html += drawLockSvg(cx, lockY, lock, selectedKey !== -1, isLastChance);
   });
 
@@ -485,11 +514,8 @@ function tryKeyOnLock(k, lid) {
     return;
   }
 
-  // 计算当前未配对可用钥匙里，还没试过这把锁的钥匙列表
-  const availKeys = [];
-  for (let i = 0; i < cfg.keys; i++) {
-    if (keyMatchedTo[i] === -1 && !lock.failedKeys.has(i)) availKeys.push(i);
-  }
+  // 判断：如果假设“这把钥匙打不开这把锁”，剩余未配对的锁是否会无解？若会无解，说明这把钥匙必然就是它的真钥匙！
+  const mustMatch = !hasValidMatching(k, lid);
 
   if (luckMode === 'lucky') {
     // 最幸运模式：一试就开！
@@ -507,10 +533,10 @@ function tryKeyOnLock(k, lid) {
   }
 
   if (cfg.needOpen) {
-    // 全部打开模式：每一次都计次，直到试到最后 1 把未试钥匙才咔哒打开！
+    // 全部打开模式：每一次都计次，直到数学上必然对应时咔哒打开！
     totalTries++;
     lock.tries++;
-    if (availKeys.length <= 1) {
+    if (mustMatch) {
       lock.matchedKey = k;
       lock.opened = true;
       keyMatchedTo[k] = lid;
@@ -525,8 +551,8 @@ function tryKeyOnLock(k, lid) {
       sfx('no');
     }
   } else {
-    // 一一对应模式：前面试开均判失败并停下留白；只剩最后 1 把未试钥匙时，由老师亲手点连确认配对且不计次数！
-    if (availKeys.length <= 1) {
+    // 一一对应模式：前面试开均判失败并停下留白；一旦数学上必然对应，由老师亲手点连确认配对且不计次数！
+    if (mustMatch) {
       lock.matchedKey = k;
       keyMatchedTo[k] = lid;
       selectedKey = -1;
@@ -555,7 +581,7 @@ btnSimple.addEventListener('click', () => {
 btnMatch.addEventListener('click', () => {
   if (sceneKey === 'match') return;
   sfx('tap');
-  initScene('simple');
+  initScene('match');
 });
 
 btnOpen.addEventListener('click', () => {
